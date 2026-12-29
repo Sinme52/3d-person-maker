@@ -1,0 +1,7 @@
+IMAGE 1 is the character to draw. IMAGE 2 is only a layout guide: a grey dummy head from the front, from its own left side, and from behind.
+Draw a head-and-shoulders model sheet of the character of IMAGE 1: three equal square panels side by side on one plain light grey background, no borders, no lines, no text.
+LEFT panel: exact front view, looking straight at the viewer. MIDDLE panel: exact side view, the face pointing to the LEFT edge of the picture. RIGHT panel: exact back view.
+Follow IMAGE 2 for the camera only: same head size, same position in each panel, same height of eyes, nose, mouth, chin and shoulders in all panels. Flat orthographic projection with no perspective, head perfectly upright.
+Take everything else from IMAGE 1: face shape and proportions, eyes, nose, lips, jaw, skin tone, hair colour, hairstyle, clothing, and the same painting style. Do not copy the dummy's face, ears or bald head.
+It is the same person at the same moment in all three panels: hair, braids, clothing and ornaments must agree from panel to panel. Neutral expression, mouth closed, eyes open.
+Even, soft, frontal light with gentle shading that shows the form; no strong cast shadows, no rim light. No weapons, no hands, nothing in front of the face.

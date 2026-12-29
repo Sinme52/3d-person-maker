@@ -1,0 +1,9 @@
+{"colours": {"lit": "#4d5a78", "dark": "#323c56", "glint": "#7f8fb0", "line": "#1e2538"}, "glints": [1518, 11],
+ "napes": "lit", "short": 9, "volume": [[90, 18], [60, 20], [30, 19], [0, 15], [-40, 10]], "sides": [[0, 1.1], [60, 0.95], [180, 1.1]],
+ "behind_ears": ["nape", "back", "temple", "top"], "groups": [
+  {"name": "nape", "grow": [96, 40, 264, 40], "leave": [98, -34, 180, -54, 262, -34], "count": 15, "width": 1.5, "ends": [[98, 58], [130, 34], [180, 38], [230, 34], [262, 58]], "volume": [[90, 6], [0, 9], [-50, 5], [-70, 3]], "flare": -30, "curl": 0, "jag": 7, "stray": 5, "hold": [1, 0.3], "shade": [1, 0], "bones": 0},
+  {"name": "back", "grow": [84, 80, 276, 80], "leave": [90, 2, 270, 2], "count": 12, "width": 1.5, "ends": [[90, 92], [180, 70], [270, 92]], "flare": 14, "curl": -16, "jag": 16, "stray": 8, "hold": [1, 0.35], "shade": [0.85, 0.1], "bones": 3, "point": 0.45},
+  {"name": "temple", "both": true, "grow": [50, 78, 84, 78], "leave": [58, 14, 90, 12], "count": 4, "width": 1.5, "ends": [[58, 66], [90, 96]], "flare": 5, "curl": -6, "jag": 8, "stray": 5, "hold": [1, 0.35], "shade": [1, 0], "bones": 0, "point": 0.45},
+  {"name": "top", "grow": [-150, 80, 150, 80], "leave": [-120, 34, 120, 34], "count": 13, "width": 1.2, "ends": [[-120, 146], [0, 150], [120, 146]], "volume": [[90, 20], [30, 26]], "flare": 34, "curl": -10, "jag": 12, "stray": 8, "hold": [1, 0.6], "shade": [1, 0], "bones": 0, "point": 0.4},
+  {"name": "fringe", "grow": [30, 84, 20, 80], "leave": [-44, 24, 44, 26], "count": 8, "width": 1.5, "ends": [[-44, 96], [0, 116], [44, 122]], "flare": 8, "curl": -4, "jag": 10, "stray": 6, "hold": [1.0, 0.4], "shade": [1, 0], "bones": 2, "point": 0.4}
+ ]}

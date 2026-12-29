@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: old-general-shouting
+expected_outcome: |
+  年配の男性の真顔と、口を開けて叫ぶ顔の2つが保存されている

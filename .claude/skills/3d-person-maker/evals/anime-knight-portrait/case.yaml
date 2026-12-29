@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: anime-knight-portrait
+expected_outcome: |
+  似た顔の face.json と compare.jpg ができ、編集用に保存されている
+context:
+  scaffold_script: place-files.sh

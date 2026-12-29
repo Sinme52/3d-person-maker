@@ -1,0 +1,113 @@
+{
+ "body": {
+  "sex": "male",
+  "legs": 1.2,
+  "trunk": 1.14,
+  "shoulders": 1.42,
+  "waist": 1.3,
+  "hips": 1.0,
+  "chest": 0.86,
+  "deep": 1.34,
+  "arms": 1.7,
+  "thighs": 1.28,
+  "hands": 1.2,
+  "pecs": 17
+ },
+ "face": {
+  "ears": {"size": 1.06},
+  "head": {"recede": 1, 
+   "width": 1.0,
+   "cheek": 1.0,
+   "jaw": 1.16,
+   "corner": 1.3,
+   "chin": 2.0,
+   "length": 12,
+   "neck": 2.15,
+   "sinew": 1
+  },
+  "eyes": {
+   "width": 0.773,
+   "height": 0.35,
+   "tilt": 7.48,
+   "apart": -9.0,
+   "up": 9.0,
+   "iris": 0.701,
+   "lash": 0.819,
+   "crease": 1.016
+  },
+  "brows": {
+   "up": -12.0,
+   "tilt": 5.79,
+   "thick": 3.6,
+   "width": 1.087,
+   "arch": 1.267
+  },
+  "nose": {"out": 0.87, "bridge": 4.5, 
+   "up": -7.52
+  },
+  "mouth": {"muzzle": 0.8, 
+   "width": 1.75,
+   "up": -3.88
+  },
+  "colours": {
+   "skin": "#cdae93",
+   "iris": "#7c8c96",
+   "shadow": "#a98468"
+  },
+  "rosy": 0.0
+ },
+ "hair": "short",
+ "brow": [
+  "#1d1c1d",
+  "#323234"
+ ],
+ "parts": [
+  "boots",
+  "hands"
+ ],
+ "clothes": [
+  {
+   "kind": "trousers",
+   "waist": 985,
+   "ease": 9,
+   "hem": 15,
+   "length": 0.93,
+   "slack": 0.05,
+   "colour": "#6a6458",
+   "shade": "#4b463f",
+   "line": "#26221f"
+  },
+  {
+   "kind": "top",
+   "hem": 885,
+   "ease": 9,
+   "collar_ease": 8,
+   "slack": 0.07,
+   "gather": 0,
+   "cuff": 8,
+   "neck": [
+    1250,
+    1297,
+    1300
+   ],
+   "colour": "#3f4a57",
+   "shade": "#2c343f",
+   "line": "#12161c",
+   "band": [
+    10,
+    "#3f4a57"
+   ],
+   "neckband": [
+    9,
+    "#2c343f"
+   ],
+   "sleeve": 0.33
+  }
+ ],
+ "hair_colours": {
+  "lit": "#363639",
+  "dark": "#26252a",
+  "glint": "#828284",
+  "line": "#101011"
+ }
+}

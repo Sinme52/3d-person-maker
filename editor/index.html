@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<title>顔エディタ</title>
+<meta name="claude:search" content="A character face editor built on a skull. Start from a knight, a woman, a man, a child or an elderly person, pick a part of the 3D face (nose, eyes, jaw, cheeks, mouth, ears, brows, forehead) and change its bones and its flesh with sliders and shape presets, choose hair, clothes and colours, look through the skin at the skull, put reference pictures beside it, and save each character. A character creator or face sculpting tool with a Japanese interface in crimson, stone and bone colours.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--stage:light-dark(#cfc8bf,#2f2926);--bg:light-dark(#fbf7ef,#1f1a18);--ink:light-dark(#2b1a18,#f2e6d8);--soft:light-dark(#6d5a52,#b9a99a);--line:light-dark(#ddd2c2,#443a35);--red:light-dark(#8e2428,#c9484b);--bar:#8e2428;--bone:light-dark(#8a6a2f,#d9bd84);--fill:light-dark(#efe6d6,#332b27)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.5 "Zen Kaku Gothic New",sans-serif;display:grid;grid:auto minmax(0,1fr)/minmax(0,1fr) clamp(340px,36vw,430px);overflow:hidden}
+header{grid-column:1/-1;background:var(--bar);color:#fff6ea;display:flex;align-items:center;gap:4px;padding:4px 10px 4px 18px}
+h1{font:600 22px/1.2 "Shippori Mincho",serif;margin:0 auto 0 0}
+button,input,textarea{font:inherit;color:inherit}
+button{min-height:44px;padding:0 14px;border:0;border-radius:8px;background:none;cursor:pointer;font-size:15px}
+button:disabled{opacity:.45;cursor:default}
+header button:hover:enabled{background:#fff2}
+header #save{background:#fff6ea;color:#6d1519;font-weight:700}
+:focus-visible{outline:3px solid var(--bone);outline-offset:2px}
+#work{position:relative;display:grid;grid:minmax(0,1fr)/minmax(0,1fr)}
+#work.side{grid-template-columns:repeat(2,minmax(0,1fr))}
+#stage{position:relative;background:var(--stage)}
+#refs{display:grid;grid-template-rows:auto minmax(0,1fr) auto;background:var(--bg);border-right:1px solid var(--line);padding-bottom:124px}
+#refs>div:last-of-type{grid-row:3}
+#thumbs{grid-row:1;display:flex;gap:6px;padding:8px;overflow-x:auto;align-items:center}
+#thumbs button{flex:none;width:48px;height:48px;min-height:0;padding:0;overflow:hidden;border:3px solid transparent;background:var(--fill)}
+#thumbs button[aria-pressed=true]{border-color:var(--red)}
+#thumbs img{width:100%;height:100%;object-fit:cover;display:block}
+#thumbs #more{width:auto;padding:0 12px;border:0}
+#pic{grid-row:2;position:relative;overflow:hidden;touch-action:none;cursor:grab;background:var(--fill)}
+#pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;user-select:none}
+#none{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:12px;text-align:center;padding:16px;cursor:default}
+#none p{margin:0;font-size:15px}
+#acts{display:flex;flex-wrap:wrap;gap:4px;padding:6px 8px;justify-content:center}
+#acts button{background:var(--fill);padding:0 12px;font-size:14px}
+#rnote{margin:0;font-size:14px;text-align:center;padding:0 10px}#rnote:empty{display:none}
+#work.drop::after{content:"ここに画像をドロップ";position:absolute;inset:10px;border:3px dashed var(--red);border-radius:14px;display:grid;place-content:center;font-size:20px;font-weight:700;background:color-mix(in srgb,var(--bg) 80%,transparent);z-index:5}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+#load{position:absolute;inset:0;display:grid;place-content:center;text-align:center;margin:0}
+.tools{position:absolute;left:0;right:0;bottom:12px;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:0 12px;pointer-events:none}
+.tools>*{pointer-events:auto;background:color-mix(in srgb,var(--bg) 90%,transparent);border-radius:10px;display:flex;overflow:hidden}
+#work.side .tools>*{box-shadow:0 0 0 1px var(--line)}
+.tools button{border-radius:0}
+.tools button:hover{background:var(--fill)}
+.tools button[aria-pressed=true]{background:var(--bar);color:#fff6ea}
+.tools label{white-space:nowrap;align-items:center;gap:10px;padding:0 14px;min-height:44px;font-size:15px}
+.tools input{width:110px}
+#hint{position:absolute;left:12px;top:12px;margin:0;font-size:14px;pointer-events:none;padding:4px 12px;border-radius:8px;background:color-mix(in srgb,var(--bg) 85%,transparent)}
+#credit{margin:26px 0 0!important;font-size:13px!important}#credit a{color:inherit}
+aside{border-left:1px solid var(--line);display:grid;grid-template-rows:auto minmax(0,1fr)}
+nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;padding:10px 12px;border-bottom:1px solid var(--line)}
+nav button{padding:0 2px;background:var(--fill);font-size:14px;line-height:1.2;position:relative}
+nav button[aria-pressed=true]{background:var(--bar);color:#fff6ea}
+nav button.on::after{content:"";position:absolute;right:6px;top:6px;width:7px;height:7px;border-radius:50%;background:var(--bone)}
+#panel{overflow-y:auto;padding:6px 18px 28px}
+h2{font-size:17px;margin:18px 0 2px;display:flex;align-items:center;gap:8px}
+h2 b{font-size:14px;padding:1px 9px;border-radius:99px;color:var(--bg);background:var(--red)}
+h2.bone b{background:var(--bone)}
+h2.muscle b{background:#a8322a}
+#panel p{margin:0 0 6px;font-size:14px;color:var(--soft)}
+.types{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}
+.types button{background:var(--fill);padding:0 12px}
+.types button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.sounds button{min-width:52px;line-height:1.15}.sounds small{display:block;font-size:12px;opacity:.7}
+#talk{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}#talk input{flex:1 1 160px;min-width:0;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--ink);padding:0 12px;font-size:16px;min-height:44px}#said{min-height:1.6em}
+.hue{display:flex;align-items:center;gap:4px;flex-wrap:wrap;padding:7px 0;border-bottom:1px solid var(--line)}
+.hue>span{flex:1 0 52px;font-size:15px}
+.hue button{width:32px;height:44px;min-height:0;padding:0;display:grid;place-content:center}
+.hue i{width:26px;height:26px;border-radius:50%;box-shadow:0 0 0 1px var(--line)}
+.hue button[aria-pressed=true] i{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--ink)}
+.hue input{width:44px;height:34px;padding:2px;border:1px solid var(--line);border-radius:8px;background:none;cursor:pointer}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 44px auto;align-items:center;padding:5px 0 1px;border-bottom:1px solid var(--line)}
+.row label{font-size:15px}
+.row .num{display:flex;align-items:center;gap:4px;font-size:14px;color:var(--soft);width:92px}
+.row input[type=number]{width:62px;height:36px;border:1px solid var(--line);border-radius:6px;background:transparent;color:var(--ink);text-align:right;padding:0 6px;font-size:16px;appearance:textfield;-moz-appearance:textfield}
+.row input::-webkit-inner-spin-button{display:none}
+.row button{padding:0;width:44px;color:var(--soft);font-size:20px}
+.row input[type=range]{grid-column:1/-1}
+input[type=range]{appearance:none;-webkit-appearance:none;width:100%;height:36px;margin:0;background:none;cursor:pointer;--c:var(--red);--a:50%;--b:50%}
+.bone input[type=range]{--c:var(--bone)}
+.muscle input[type=range]{--c:#a8322a}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--line) var(--a),var(--c) var(--a),var(--c) var(--b),var(--line) var(--b))}
+input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--line) var(--a),var(--c) var(--a),var(--c) var(--b),var(--line) var(--b))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-8px;border-radius:50%;background:var(--c);border:3px solid var(--bg);box-shadow:0 0 0 1px var(--c)}
+input[type=range]::-moz-range-thumb{width:17px;height:17px;border-radius:50%;background:var(--c);border:3px solid var(--bg);box-shadow:0 0 0 1px var(--c)}
+dialog{border:0;border-radius:14px;background:var(--bg);color:var(--ink);width:min(520px,calc(100vw - 24px));padding:20px}
+dialog::backdrop{background:#1a0d0ca0}
+dialog h2{margin-top:0;font-size:20px}
+dialog input,dialog textarea{width:100%;border:1px solid var(--line);border-radius:8px;background:transparent;padding:10px 12px;font-size:16px}
+dialog textarea{height:84px;font:14px/1.4 ui-monospace,monospace}
+dialog form,.act{display:flex;gap:8px;margin:10px 0;flex-wrap:wrap}
+dialog form input{flex:1 1 180px;width:auto}
+.main{background:var(--bar);color:#fff6ea}.alt{background:var(--fill)}
+#list{list-style:none;margin:0;padding:0;max-height:36vh;overflow-y:auto}
+#list li{display:flex;align-items:center;flex-wrap:wrap;gap:4px;border-top:1px solid var(--line);padding:4px 0}
+#list span{flex:1 1 130px;overflow-wrap:anywhere}
+#list small{display:block;color:var(--soft);font-size:13px}
+#note{min-height:1.5em;font-size:14px;margin:6px 0}
+@media(max-width:820px){body{grid:auto minmax(0,46fr) minmax(0,54fr)/minmax(0,1fr)}aside{border-left:0;border-top:1px solid var(--line)}header{padding-left:12px}h1{font-size:17px}header button{padding:0 8px;white-space:nowrap;font-size:14px}h1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tools{bottom:6px;gap:5px;padding:0 6px;flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start}.tools>*{flex:none}.tools button{padding:0 11px;font-size:14px}.tools input{width:80px}#hint{display:none}
+#refs{padding-bottom:56px}#thumbs{padding:4px}#thumbs button{width:40px;height:40px}#acts{padding:4px;flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start}#acts button{flex:none;padding:0 10px}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head><body>
+<header><h1>顔エディタ</h1>
+ <button id="undo" disabled>元に戻す</button><button id="redo" disabled>やり直す</button><button id="zero">リセット</button><button id="save">保存</button></header>
+<main id="work">
+ <section id="refs" aria-label="参考画像" hidden><div id="thumbs"></div>
+  <div id="pic"><img id="big" alt="" hidden><div id="none"><p>参考にする画像を、顔の横に並べられます。<br>ドロップか貼り付け（Ctrl+V）でも追加できます。</p><button id="first" class="main">画像を選ぶ</button></div></div>
+  <div><p id="rnote" role="status"></p><div id="acts" hidden><button id="zin" aria-label="拡大">＋</button><button id="zout" aria-label="縮小">−</button><button id="fit">全体</button><button id="flip" aria-pressed="false">左右反転</button><button id="drop">削除</button></div></div>
+  <input id="file" type="file" accept="image/*" multiple hidden></section>
+ <div id="stage"><canvas id="view" tabindex="0" aria-label="顔の3Dモデル。クリックで部位を選び、ドラッグで回します"></canvas>
+ <p id="hint">顔をクリックすると部位を選べます。ドラッグで回転、ホイールで拡大します。</p>
+ <p id="load" role="status">顔と頭蓋骨を読み込んでいます…</p></div>
+ <div class="tools">
+  <div id="modes"><button id="m-skin" aria-pressed="true">皮膚</button><button id="m-xray" aria-pressed="false">透かし</button><button id="m-muscle" aria-pressed="false">筋肉</button><button id="m-bone" aria-pressed="false">骨</button></div>
+  <div id="views"></div>
+  <div><button id="hair" aria-pressed="true">髪</button><button id="before" aria-pressed="false">元の顔（押す間）</button></div>
+  <div><button id="pics" aria-pressed="false">参考画像</button></div>
+  <label for="ref" id="refl">騎士の三面図を重ねる<input id="ref" type="range" min="0" max="100" value="0"></label>
+ </div></main>
+<aside><nav id="parts" aria-label="部位"></nav><section id="panel"></section></aside>
+<dialog id="dlg" aria-labelledby="dt"><h2 id="dt">キャラクターを保存</h2>
+ <form id="sf"><input id="name" maxlength="40" placeholder="名前（例：弓使いの青年）" aria-label="名前"><button class="main">保存する</button></form>
+ <ul id="list"></ul>
+ <h2 style="margin-top:14px">値をコピー・貼り付け</h2>
+ <textarea id="code" aria-label="スライダーと見た目の値" spellcheck="false"></textarea>
+ <div class="act"><button id="copy" class="alt">コピー</button><button id="paste" class="alt">この値を読み込む</button><button id="close" class="alt" style="margin-left:auto">閉じる</button></div>
+ <p id="note" role="status"></p></dialog>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import * as speech from './speech.js';
+const $ = id => document.getElementById(id), el = (t, p = {}, ...c) => { const e = Object.assign(document.createElement(t), p); e.append(...c); return e; };
+const still = matchMedia('(prefers-reduced-motion:reduce)').matches, press = (b, on) => b.setAttribute('aria-pressed', on);
+const KEY = 'face-editor-draft', MID = 1558;            // MID: height shown at the origin, mm
+
+// ---------------------------------------------------------------- data: one point list for skull, face, eyes, hair
+const load = async () => {
+  const r = await fetch('face.glb'); if (!r.ok) throw Error(r.status);
+  const rd = r.body.getReader(), parts = []; let n = 0;
+  for (;;) { const {done, value} = await rd.read(); if (done) break; parts.push(value); n += value.length; $('load').textContent = '顔と頭蓋骨を読み込んでいます… ' + (n / 1e6).toFixed(1) + ' MB'; }
+  const all = new Uint8Array(await new Blob(parts).arrayBuffer()), dv = new DataView(all.buffer), j = dv.getUint32(12, true);
+  const meta = JSON.parse(new TextDecoder().decode(all.subarray(20, 20 + j))).extras;
+  const bin = await new Response(new Blob([all.subarray(28 + j, 28 + j + meta.gzip)]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  const T = {float32: Float32Array, uint32: Uint32Array, uint16: Uint16Array, int16: Int16Array, uint8: Uint8Array};
+  return {...meta, get: k => { const [t, o, c] = meta.arrays[k]; return new T[t](bin, o, c); }};
+};
+
+// ---------------------------------------------------------------- stage
+const R = new THREE.WebGLRenderer({canvas: $('view'), antialias: true, alpha: true});
+R.setPixelRatio(Math.min(devicePixelRatio, 2)); R.toneMapping = THREE.NeutralToneMapping; R.toneMappingExposure = .95;
+R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene(), persp = new THREE.PerspectiveCamera(20, 1, 50, 6000), ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, -4000, 6000);
+let cam = persp;
+scene.environment = new THREE.PMREMGenerator(R).fromScene(new RoomEnvironment(), .03).texture; scene.environmentIntensity = .5;
+const key = new THREE.DirectionalLight(0xfff1e2, 2.4), rim = new THREE.DirectionalLight(0xe6efff, 1.3), rig = new THREE.Group();
+key.position.set(-420, 480, 700); rim.position.set(500, 160, -700); rig.add(key, rim, key.target, rim.target); scene.add(rig);
+key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.normalBias = .9; key.shadow.bias = -.0004; key.shadow.radius = 4;
+Object.assign(key.shadow.camera, {left: -190, right: 190, top: 190, bottom: -190, near: 300, far: 1700});
+const ctl = new OrbitControls(cam, R.domElement);
+Object.assign(ctl, {enableDamping: !still, minDistance: 220, maxDistance: 2400, minZoom: .5, maxZoom: 8});
+let dirty = true; const draw = () => dirty = true; ctl.addEventListener('change', draw);
+const VIEWS = [['正面', 0], ['斜め', 38], ['横', 90], ['下から', 25, -32]];
+const room = () => Math.max(1, .92 / persp.aspect); let far = 1;      // a narrow view steps back, so the head stays whole
+const size = () => { const b = $('stage'), w = b.clientWidth, h = b.clientHeight, a = w / h; R.setSize(w, h, false); persp.aspect = a; persp.updateProjectionMatrix(); const f = room(); if (f !== far) { persp.position.sub(ctl.target).multiplyScalar(f / far).add(ctl.target); far = f; }
+  const s = Math.max(122, 122 / a); Object.assign(ortho, {left: -s * a, right: s * a, top: s, bottom: -s}); ortho.updateProjectionMatrix(); draw(); };
+new ResizeObserver(size).observe($('stage'));
+const place = (az, elv = 0) => { const a = az * Math.PI / 180, e = elv * Math.PI / 180, d = 760 * room(); ctl.target.set(0, 0, 0);
+  for (const c of [persp, ortho]) { c.position.set(Math.sin(a) * Math.cos(e) * d, Math.sin(e) * d, Math.cos(a) * Math.cos(e) * d); c.lookAt(0, 0, 0); } ortho.zoom = 1; ortho.updateProjectionMatrix(); ctl.update(); draw(); };
+size(); place(24);
+
+let D, mesh = {}, pos, base, hard, soft, U, lim, own, tint, S = {}, val = {}, part = 'look', at = null, mode = 'skin', hairOn = true, uv0, peek = false, eff = {}, look, tint0, eyes, cast = [];
+// a picture of the skin: laid over the painted colours, with part of its own light kept
+const film = {pic: {value: new THREE.DataTexture(new Uint8Array(4), 1, 1)}, on: {value: 0}, flat: {value: .72}};
+// the screen's tone curve darkens and saturates a little; pictures are lifted beforehand, so that they come out as they are
+const LIFT = 'vec3 lift(vec3 c) { float m = min(c.r, min(c.g, c.b)); return (c + (m < .04 ? sqrt(m / 6.25) - m : .04)) / .95; }\n';
+const moist = m => { m.onBeforeCompile = q => { q.uniforms.picOn = film.on; q.fragmentShader = LIFT + 'uniform float picOn;\n' + q.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = mix(outgoingLight, lift(diffuseColor.rgb), picOn * .85);\n#include <opaque_fragment>'); }; return m; };
+// drawn along the lids: every skin point near an eye knows how far along the lid it lies and how high above (below) the edge
+const ink = {inkSh: {value: new THREE.Color()}, inkLn: {value: new THREE.Color()}, inkA: {value: new THREE.Vector4()}, inkB: {value: new THREE.Vector4()}, inkC: {value: new THREE.Vector4()}};      // A: shadow strength, height, outwards, lower strength; B: liner width, wing length, wing angle, blur; C: lower liner, crease
+const INK = `uniform vec3 inkSh, inkLn; uniform vec4 inkA, inkB, inkC; varying vec3 vLid;
+vec3 drawn(vec3 c) { float t = vLid.x, u = vLid.y, d = vLid.z, e = 0., q = clamp(t, 0., 1.), x = (t - 1.) * 33.8; if (u > 40.) return c;
+  float h = 9.5 * (1. + inkA.y) * mix(.6, 1.1, q), a = inkA.x * (1. - smoothstep(.3 * h, h, u)) * smoothstep(-3.5, -1.2, u + 2. * max(0., t - 1.)) * smoothstep(-.2, .22, t) * (1. - smoothstep(.98, 1.24 + .22 * inkA.z, t));
+  c = mix(c, inkSh, a); a = inkA.w * (1. - smoothstep(.8, 5.5, d)) * smoothstep(-2.5, -1., d) * smoothstep(0., .5, t) * (1. - smoothstep(1., 1.22, t)); c = mix(c, inkSh, a);
+  e = (u - 4.6 - .8 * sin(3.1416 * q)) / .42; a = inkC.y * .75 * exp(-e * e) * smoothstep(.04, .22, t) * (1. - smoothstep(.94, 1.08, t)); c = mix(c, c * vec3(.34, .22, .18), a);
+  e = .13 + inkB.w * .9; float w = inkB.x * mix(.35, 1., smoothstep(0., .65, t)); a = 0.;
+  if (inkB.x > .01) { a = (1. - smoothstep(w - e, w + e, u)) * smoothstep(-2.4, -1.4, u) * smoothstep(.0, .06, t) * (1. - smoothstep(1., 1.012, t));
+    if (inkB.y > .05 && x > -3.) { vec2 k = vec2(cos(inkB.z), sin(inkB.z)); float l = dot(vec2(x, u), k), n = dot(vec2(x, u), vec2(-k.y, k.x)), g = w * (1. - clamp(l / inkB.y, 0., 1.)); a = max(a, (1. - smoothstep(g - e, g + e, n)) * smoothstep(-e - .1, e * .5, n) * smoothstep(-2., -.5, l) * (1. - smoothstep(inkB.y - .4, inkB.y, l))); } }
+  if (inkC.x > .01) a = max(a, .9 * (1. - smoothstep(inkC.x * q - e, inkC.x * q + e, d)) * smoothstep(-1.8, -1., d) * smoothstep(.12, .5, t) * (1. - smoothstep(1., 1.02, t)));
+  return mix(c, inkLn, a); }\n`;
+const painted = m => { m.onBeforeCompile = q => { q.uniforms.pic = film.pic; q.uniforms.picOn = film.on; q.uniforms.picFlat = film.flat; Object.assign(q.uniforms, ink);
+    q.vertexShader = 'attribute vec2 place; attribute float cover; attribute vec3 lid; varying vec2 vPlace; varying float vCover; varying vec3 vLid;\n' + q.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\nvPlace = place; vCover = cover; vLid = lid;');
+    q.fragmentShader = LIFT + INK + 'uniform sampler2D pic; uniform float picOn, picFlat; varying vec2 vPlace; varying float vCover;\n' + q.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\nif (picOn > 0.) diffuseColor.rgb = mix(diffuseColor.rgb, texture2D(pic, vPlace).rgb, vCover); diffuseColor.rgb = drawn(diffuseColor.rgb); vec3 own = diffuseColor.rgb;')
+      .replace('#include <opaque_fragment>', 'outgoingLight = mix(outgoingLight, lift(own), picOn * picFlat);\n#include <opaque_fragment>'); }; return m; };
+// hair with its light already in the picture: a share of the scene's light on top
+// dyeing keeps the light and dark of the picture and replaces its colour; w is the share of the dye, l the brightness that takes the pure colour
+const pictured = (m, dye) => { m.onBeforeCompile = q => { q.uniforms.dye = dye; q.fragmentShader = LIFT + 'struct Dye { vec3 c; float w; float l; }; uniform Dye dye;\n' + q.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, dye.c * .55 * pow(dot(diffuseColor.rgb, vec3(.2126, .7152, .0722)) / dye.l, .7), dye.w);').replace('#include <opaque_fragment>', 'outgoingLight = mix(outgoingLight, lift(diffuseColor.rgb), .74);\n#include <opaque_fragment>'); }; return m; };
+const std = o => new THREE.MeshStandardMaterial(o);
+// the inside of the mouth: no glints from lamps that stand behind the head
+const matt = m => { m.onBeforeCompile = q => { q.fragmentShader = q.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight -= .92 * totalSpecular;\n#include <opaque_fragment>'); }; return m; };
+const boot = async () => {
+  D = await load();
+  const p0 = D.get('pos'), n = p0.length / 3; base = new Float32Array(n * 3);
+  const to = (a, off = MID) => { const o = new Float32Array(a.length); for (let i = 0; i < a.length; i += 3) { o[i] = a[i]; o[i + 1] = a[i + 2] - off; o[i + 2] = -a[i + 1]; } return o; };
+  base = to(p0); pos = base.slice(); hard = new Float32Array(n * 3); soft = new Float32Array(n * 3); U = to(D.get('U'), 0); lim = D.get('lim'); own = D.get('part');
+  const cs = D.get('col'), col = new Float32Array(cs.length); for (let i = 0; i < cs.length; i++) col[i] = (cs[i] / 65535) ** 2;
+  uv0 = D.get('uv'); D.tone = D.get('tone');
+  for (const s of D.sliders) { S[s.id] = s; val[s.id] = 0; if (!s.k) continue;
+    const g = D.get('i_' + s.id), ix = new Uint32Array(g.length); let a = 0; for (let i = 0; i < g.length; i++) ix[i] = a += g[i];
+    const d = D.get('d_' + s.id), v = new Float32Array(d.length); for (let i = 0; i < d.length; i += 3) { v[i] = d[i] * s.k; v[i + 1] = d[i + 2] * s.k; v[i + 2] = -d[i + 1] * s.k; }
+    s.ix = ix; s.v = v; }
+  const pic = async k => { const m = await createImageBitmap(await (await fetch('eyes_' + k + '.png')).blob()), c = el('canvas', {width: m.width, height: m.height}), x = c.getContext('2d', {willReadFrequently: true}); x.drawImage(m, 0, 0); return x.getImageData(0, 0, m.width, m.height); };
+  const [A, B] = await Promise.all([pic('a'), pic('b')]), cv = el('canvas', {width: A.width, height: A.height}); eyes = Object.assign(new THREE.CanvasTexture(cv), {colorSpace: THREE.SRGBColorSpace, anisotropy: 8, A, B, x: cv.getContext('2d')});
+  for (const m of D.macros) { S[m.id] = {...m, layer: 'type'}; val[m.id] = 0; }
+  const C = a => new THREE.Color().setRGB(...a);
+  const mats = {skull: std({color: 0xe6d9b8, roughness: .62, side: 2}), face: painted(std({vertexColors: true, roughness: .55})), eye: moist(std({map: eyes, roughness: .5})), brow: std({color: C(D.mats.brow), roughness: .8, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -900}),
+    lash: std({color: C(D.mats.lash), roughness: .6, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -300}), hair: std({vertexColors: true, roughness: .5}), circlet: std({color: C(D.mats.steel), roughness: .28, metalness: 1}), muscle: std({vertexColors: true, roughness: .5}), mouth: std({vertexColors: true, roughness: .35, side: 2, envMapIntensity: .6}), lining: matt(std({vertexColors: true, roughness: .7, side: 2, envMapIntensity: .25}))};
+  const tri = D.get('tri');
+  for (const s of D.segs) { const [a, m] = s.v, g = new THREE.BufferGeometry(), f = tri.slice(s.f[0], s.f[0] + s.f[1]); for (let i = 0; i < f.length; i++) f[i] -= a;
+    const at = (x, k) => new THREE.BufferAttribute(x.subarray(a * k, (a + m) * k), k), q = D.cloth[s.mat];
+    g.setIndex(new THREE.BufferAttribute(f, 1)); g.setAttribute('position', at(pos, 3)); g.setAttribute('color', at(col, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv0.slice(a * 2, (a + m) * 2), 2));
+    const o = new THREE.Mesh(g, s.name === 'cloth' ? mats['c_' + s.mat] ??= std({color: q.color, metalness: q.metal, roughness: q.rough}) : s.id ? mats.muscle.clone() : mats[s.name]); o.castShadow = !['brow', 'skull', 'cloth', 'muscle', 'lining'].includes(s.name); o.receiveShadow = true; o.frustumCulled = false; scene.add(o);
+    cast.push(Object.assign(o, {a, m, seg: s})); if (s.id) (mesh.muscles ??= {})[s.id] = o; else if (!['hair', 'cloth'].includes(s.name)) mesh[s.name] = o; shade(o); }
+  { const o = mesh.face, m = D.get('map'), c = D.get('cover'); o.geometry.setAttribute('place', new THREE.BufferAttribute(m, 2, true)); o.geometry.setAttribute('cover', new THREE.BufferAttribute(c, 1, true)); o.geometry.setAttribute('lid', new THREE.BufferAttribute(Float32Array.from(D.get('lid'), v => v / 100), 3));
+    D.root = D.get('root'); D.rootw = D.get('rootw'); const h = mesh.hairs = new THREE.Mesh(new THREE.BufferGeometry(), mats.hairs = std({color: 0x1a1210, roughness: .55, side: 2, vertexColors: true})); h.frustumCulled = false; h.receiveShadow = true; scene.add(h); }
+  mesh.mats = mats; tint0 = col.slice(); tint = col.slice();
+  for (const k of ['front', 'side']) { const [a, b, c, d] = D.ref, t = await new THREE.TextureLoader().loadAsync(k + '.jpg'); t.colorSpace = THREE.SRGBColorSpace;
+    const o = new THREE.Mesh(new THREE.PlaneGeometry(b - a, d - c), new THREE.MeshBasicMaterial({map: t, transparent: true, depthTest: false, depthWrite: false, toneMapped: false}));
+    const mid = (a + b) / 2, h = (c + d) / 2 - MID; if (k === 'front') o.position.set(mid, h, 300); else { o.position.set(300, h, -mid); o.rotation.y = Math.PI / 2; } o.renderOrder = 20; o.visible = false; scene.add(o); mesh[k] = o; }
+  look = full(); ui(); wear(); pictures(); $('load').remove();
+  let d = null; try { d = JSON.parse(localStorage.getItem(KEY) || localStorage.getItem('knight-face-draft')); } catch {}
+  if (d) open(d); last = JSON.stringify(now()); marks();
+  window.faceEditor = {speech, say, hush, mouthing, film, film_, wig_, wigged, wear_, dressed, ink, drawn: LIFT + INK, lined, hairy, set, open, now, cast, eff, val, place, select, setMode, persp, ctl, S, D, draw, pos: () => pos, base: () => base, THREE, scene, R, rig, mesh, MID}; draw();
+};
+
+// ---------------------------------------------------------------- the skeleton at work
+const shade = o => { o.geometry.computeVertexNormals(); };
+const add = (id, dv) => { const s = S[id]; if (!dv) return; if (s.mix) { for (const k in s.mix) add(k, dv * s.mix[k] / 100); return; } { const was = eff[id] || 0; eff[id] = was + dv; if (id === 'lash_s') dv = Math.max(-88, eff[id]) - Math.max(-88, was); } if (!s.ix) return;       // several types of build together must not turn the lashes inside out
+  const t = s.layer === 'flesh' ? soft : hard, {ix, v} = s;
+  for (let k = 0, j = 0; k < ix.length; k++, j += 3) { const i = ix[k] * 3; t[i] += v[j] * dv; t[i + 1] += v[j + 1] * dv; t[i + 2] += v[j + 2] * dv; } };
+const ramp = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const solve = (seg, quick) => {                         // bones carry the skin; flesh stops short of the bone. quick: only the mouth moves, so brows, lashes and hair stay as they are
+  const off = peek ? 0 : 1;
+  if (!quick && seg.includes(mesh.face) && !seg.includes(mesh.brow)) seg = [...seg, mesh.brow];
+  for (const o of seg) { if (!quick || o !== mesh.lining) for (let i = o.a, e = o.a + o.m; i < e; i++) {              // the lining has the points of the face
+      const j = i * 3; let x = soft[j], y = soft[j + 1], z = soft[j + 2];
+      if (lim[i] < 900) { const t = x * U[j] + y * U[j + 1] + z * U[j + 2] + lim[i]; if (t < 0) { x -= U[j] * t; y -= U[j + 1] * t; z -= U[j + 2] * t; } }
+      pos[j] = base[j] + off * (hard[j] + x); pos[j + 1] = base[j + 1] + off * (hard[j + 1] + y); pos[j + 2] = base[j + 2] + off * (hard[j + 2] + z); }
+    const k = !dressed() && D.over.hair.includes(o.seg.style) && D.over.outfit[look.outfit];   // long hair lies over a hood
+    if (k) for (let j = o.a * 3, e = j + o.m * 3; j < e; j += 3) pos[j + 2] -= k * ramp(1505, 1440, pos[j + 1] + MID) * ramp(35, 80, -pos[j + 2]) * ramp(135, 95, Math.abs(pos[j]));
+    if (o === mesh.brow) surface(); o.geometry.attributes.position.needsUpdate = true; shade(o); }
+  if (quick) return draw(); if (look && seg.includes(mesh.face)) { strands(); hang(); } if (dressed() && seg.some(o => o.seg.outfit === 'shirt')) drape(); draw(); };
+const depths = p => { const o = mesh.brow, f = mesh.face, near = [], out = new Float32Array(o.m); let lo = 1e9, hi = -1e9; for (let j = o.a * 3, e = j + o.m * 3; j < e; j += 3) { lo = Math.min(lo, p[j + 1]); hi = Math.max(hi, p[j + 1]); }
+  for (let j = f.a * 3, e = j + f.m * 3; j < e; j += 3) if (p[j + 2] > 15 && p[j + 1] > lo - 6 && p[j + 1] < hi + 6 && Math.abs(p[j]) < 72) near.push(p[j], p[j + 1], p[j + 2]);
+  for (let i = 0; i < o.m; i++) { const j = (o.a + i) * 3; let w = 0, z = 0; for (let k = 0; k < near.length; k += 3) { const d = (near[k] - p[j]) ** 2 + (near[k + 1] - p[j + 1]) ** 2; if (d < 36) { const q = Math.exp(-d / 5); w += q; z += q * near[k + 2]; } } out[i] = w > 1e-4 ? p[j + 2] - z / w : NaN; } return out; };
+let rest;                                              // the brows stay as far in front of the skin as they were
+const surface = () => { rest ??= depths(base); const now = depths(pos); for (let i = 0; i < now.length; i++) { const d = rest[i] - now[i]; if (d > 0) pos[(mesh.brow.a + i) * 3 + 2] += Math.min(d, 6); } };
+const worn = o => o.seg.name === 'hair' ? o.seg.style === look.hair && !wigged() : o.seg.name === 'cloth' ? o.seg.outfit === look.outfit && !dressed() : o.seg.name !== 'circlet' || look.circlet;
+const segs = id => cast.filter(o => (worn(o) || o.seg.outfit === 'shirt' && dressed()) && (!id || S[id].mix || touches(id, o)));
+const touches = (id, o) => { const s = S[id]; if (!s.ix) return false; s.t ??= {}; return s.t[o.a] ??= s.ix.some(i => i >= o.a && i < o.a + o.m); };
+// ---- hair out of a picture (made by hair.py): a body and single strands under one picture, hung on points of the skin
+const wigs = {}, wigged = () => look.wig && !look.plain ? wigs[look.wig] : null;
+const coming = {}, once = (k, f) => coming[k] ??= f().finally(() => delete coming[k]);      // a file asked for twice while it loads is loaded once
+const unpack = async (k, kind, fits) => { const b = await (await fetch(k)).arrayBuffer(), v = new DataView(b), n = v.getUint32(12, true), x = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 20, n))).extras, at = 28 + n; if (x.kind !== kind || !fits(x)) throw Error('made for another head');
+  const raw = await new Response(new Blob([new Uint8Array(b, at, x.gzip)]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(), T = {u1: Uint8Array, u2: Uint16Array, u4: Uint32Array}, get = q => { const [o, t, c] = x.arrays[q]; return new T[t](raw, o, c); };
+  const p = get('pos'), rest = new Float32Array(p.length), w = Float32Array.from(get('w')), on = get('on'), im = await createImageBitmap(new Blob([new Uint8Array(b, at + x.gzip, x.image)], {type: 'image/webp'}), {premultiplyAlpha: 'none', colorSpaceConversion: 'none'}); for (let i = 0; i < p.length; i++) rest[i] = x.lo[i % 3] + p[i] / 65535 * (x.hi[i % 3] - x.lo[i % 3]);
+  for (let i = 0; i < w.length; i += 8) { let s = 0; for (let j = 0; j < 8; j++) s += w[i + j]; for (let j = 0; j < 8; j++) w[i + j] /= s; }
+  const g = new THREE.BufferGeometry(), map = Object.assign(new THREE.Texture(im), {colorSpace: THREE.SRGBColorSpace, anisotropy: 8, flipY: false, needsUpdate: true}); g.setAttribute('position', new THREE.BufferAttribute(rest.slice(), 3)); g.setAttribute('uv', new THREE.BufferAttribute(get('uv'), 2, true)); g.setIndex(new THREE.BufferAttribute(get('tri'), 1)); return {x, g, map, rest, on, w}; };
+const wig_ = async () => { const k = look.wig; if (k && !look.plain && !wigs[k]) { try { const {x, g, map, rest, on, w} = await once(k, () => unpack(k, 'hair', x => x.skin === mesh.face.m)); if (!wigs[k]) {
+      // first the dense hair, then its thin edges over whatever lies behind
+      const dye = {value: {c: new THREE.Color(), w: 0, l: Math.max(.002, x.tone[0] * .2126 + x.tone[1] * .7152 + x.tone[2] * .0722)}}, o = new THREE.Mesh(g, pictured(std({map, roughness: .85, envMapIntensity: .4, side: 2, alphaTest: .62, alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor}), dye)), soft = new THREE.Mesh(g, pictured(std({map, roughness: .85, envMapIntensity: .4, side: 2, alphaTest: .02, transparent: true, depthWrite: false, depthFunc: THREE.LessDepth}), dye)); soft.frustumCulled = o.frustumCulled = false; soft.renderOrder = 2; soft.receiveShadow = true; o.add(soft); o.soft = soft; o.castShadow = o.receiveShadow = true; o.visible = false; scene.add(o); wigs[k] = Object.assign(o, {rest, on, w, dye: dye.value}); } } catch (e) { console.warn('no hair', k, e.message); return; } }
+  if (k === look.wig) { hang(); show(); dye('hair'); } };
+const hang = () => { const o = wigged(); if (!o) return; const f = mesh.face.a * 3, m = mesh.face.m * 3, d = new Float32Array(m); for (let i = 0; i < m; i++) d[i] = pos[f + i] - base[f + i]; follow(o, d); };
+const follow = (o, d) => { const {rest, on, w} = o, a = o.geometry.attributes.position, p = a.array;
+  for (let i = 0, j = 0; i < p.length; i += 3) { let x = rest[i], y = rest[i + 1], z = rest[i + 2]; for (let k = 0; k < 8; k++, j++) { const q = on[j] * 3, s = w[j]; x += d[q] * s; y += d[q + 1] * s; z += d[q + 2] * s; } p[i] = x; p[i + 1] = y; p[i + 2] = z; } a.needsUpdate = true; shade(o); };
+// ---- clothes out of a picture (made by wear.py): one body that goes with the points of the plain shirt; the alpha of its picture says what is metal
+const dresses = {}, dressed = () => look?.wear && !look.stock ? dresses[look.wear] : null, bust = () => cast.filter(o => o.seg.name === 'cloth' && o.seg.outfit === 'shirt');
+const metal = m => { m.onBeforeCompile = q => { q.fragmentShader = LIFT + 'float steel;\n' + q.fragmentShader.replace('#include <map_fragment>', 'vec4 drawnOn = texture2D(map, vMapUv); steel = drawnOn.a; diffuseColor.rgb = drawnOn.rgb;').replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(.92, .34, steel);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = steel * .9;')
+    .replace('#include <opaque_fragment>', 'outgoingLight = mix(outgoingLight, lift(diffuseColor.rgb), mix(.72, .62, steel));\n#include <opaque_fragment>'); }; return m; };
+const wear_ = async () => { const k = look.wear; if (k && !look.stock && !dresses[k]) { try { const {g, map, rest, on, w} = await once(k, () => unpack(k, 'wear', x => x.bust === bust().reduce((n, o) => n + o.m, 0))); if (!dresses[k]) { const o = new THREE.Mesh(g, metal(std({map, side: 2}))); o.frustumCulled = false; o.castShadow = o.receiveShadow = true; o.visible = false; scene.add(o); dresses[k] = Object.assign(o, {rest, on, w}); } } catch (e) { console.warn('no clothes', k, e.message); return; } }
+  if (k === look.wear && dressed()) { solve(segs()); drape(); show(); } };
+const drape = () => { const o = dressed(); if (!o) return; const l = bust(), d = new Float32Array(l.reduce((n, o) => n + o.m * 3, 0)); let n = 0; for (const b of l) for (let i = b.a * 3; i < (b.a + b.m) * 3; i++) d[n++] = pos[i] - base[i]; follow(o, d); };
+// ---- lashes: single hairs that grow from the skin along the lids, so they go wherever the lids go
+const chance = n => { let x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }, amt = k => peek ? 0 : (eff[k] || 0) / 100, hairy = () => ['hair', 'both'].includes(look.lash), lined = () => !hairy() ? look.lash !== 'none' : look.lash === 'both';
+// the lower lashes are fine and let the skin through: how much lighter than the upper ones
+const pallor = () => { const l = mesh.mats.hairs.color, s = new THREE.Color(hue('skin')), k = .55 * amt('lb_c'); return ['r', 'g', 'b'].map(c => 1 + k * (.6 * s[c] / Math.max(.002, l[c]) - 1)); };
+const strands = () => { const h = mesh.hairs; if (!h) return; h.visible = hairy() && (mode === 'skin' || mode === 'xray'); if (!h.visible) return; const f = mesh.face.a, n = D.root.length / 12, P = [], F = [], K = [], pale = pallor(), e = mesh.eye, mid = [[0, 0, 0, 0], [0, 0, 0, 0]];
+  for (let i = e.a * 3; i < (e.a + e.m) * 3; i += 3) { const m = mid[base[i] > 0 ? 1 : 0]; m[0] += pos[i]; m[1] += pos[i + 1]; m[2] += pos[i + 2]; m[3]++; }
+  const unit = v => { const l = Math.hypot(...v) || 1; return v.map(x => x / l); }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], fan = 1.1 * (1 + amt('ll_fan')), shut = Math.min(1, Math.max(0, eff.x_lid || 0) / 100), thick = .2 * (1 + amt('ll_w'));
+  for (let b = 0; b < 4; b++) { const s = b < 2 ? -1 : 1, up = b % 2 === 0, c = mid[b >> 1], C = [c[0] / c[3], c[1] / c[3], c[2] / c[3] - 11]; let R = [], M = []; const nm = mesh.face.geometry.attributes.normal.array;
+    for (let i = 0; i < n; i++) { const p = [0, 0, 0], m = [0, 0, 0], j = (b * n + i) * 3; for (let k = 0; k < 3; k++) for (let q = 0; q < 3; q++) { p[q] += pos[(f + D.root[j + k]) * 3 + q] * D.rootw[j + k]; m[q] += nm[D.root[j + k] * 3 + q] * D.rootw[j + k]; } R.push(p); M.push(unit(m)); }
+    for (let k = 0; k < 2; k++) R = R.map((p, i) => i && i < n - 1 ? p.map((v, q) => (R[i - 1][q] + 2 * v + R[i + 1][q]) / 4) : p);
+    for (let k = 0; k < 4; k++) M = M.map((p, i) => i && i < n - 1 ? unit(p.map((v, q) => M[i - 1][q] + 2 * v + M[i + 1][q])) : p);
+    const far = [0]; for (let i = 1; i < n; i++) far.push(far[i - 1] + Math.hypot(...R[i].map((v, q) => v - R[i - 1][q])));      // evenly along the lid, which runs back at its outer end
+    const N = Math.round((up ? 112 : 46) * (1 + (up ? amt('ll_n') : amt('lb_n')))), L0 = up ? 6.8 * (1 + amt('ll_len')) : 3 * (1 + amt('lb_len')), curl = up ? .62 * (1 + amt('ll_curl')) : .55, sg = up ? 1 : -1; if (L0 < .2) continue;
+    for (let i = 0; i < N; i++) { const z = i * 4 + b * 1000, t0 = Math.min(1, Math.max(0, (i + .5 + .7 * (chance(z) - .5)) / N)), at = t0 * far[n - 1] * (up ? .94 : 1), k = Math.max(0, Math.min(n - 2, far.findIndex(v => v > at) - 1)), g = k + (at - far[k]) / (far[k + 1] - far[k] || 1), t = g / (n - 1), end = up ? ramp(.62, .85, t) : 0, m = unit(M[k].map((v, q) => (v + (M[k + 1][q] - v) * (g - k)) * (1 - end) + [s * .85, .1, .6][q] * end)), p = R[k].map((v, q) => v + (R[k + 1][q] - v) * (g - k) + m[q] * .1 * (1 - end) + [s * 1, .9 * shut, 1.5 + 1.2 * shut][q] * end), r = unit(p.map((v, q) => v - C[q])).map((v, q) => v * (.55 - .25 * end) + m[q] * (.6 + .5 * end));
+      const L = L0 * (.5 + .5 * ramp(0, .5, t)) * (1 + (up ? .12 + .4 * amt('ll_out') : 0) * ramp(.45, .9, t)) * (1 - .3 * ramp(.9, 1, t)) * (.72 + .4 * chance(z + 1)), lean = s * ((t - .4) * fan + .22 * (chance(z + 2) - .5)), pull = ((Math.floor(i / 3) * 3 + 1 - i) * 32 / N) * .75 * s / L, d = unit([r[0] * .8, r[1] * .8 - (up ? .12 - .5 * shut * end : .35), r[2]]), st = 6, o = P.length / 3;
+      for (let j = 0; j <= st; j++) { const u = j / st, at = [0, 1, 2].map(q => p[q] + L * (d[q] * (u - .3 * curl * u * u) + (q === 1 ? sg * curl * u * u : q === 0 ? lean * (.55 * u + .45 * u * u) + pull * u * u : 0))), tn = unit([d[0] + lean, d[1] + sg * 2 * curl * u, d[2]]), a = unit(cross(tn, [0, 1, 0])), w = cross(a, tn), rad = thick * (1 - .88 * u ** 1.4) * (up ? 1 : .75);
+        for (let m = 0; m < 3; m++) { const x = Math.cos(m * 2.0944) * rad, y = Math.sin(m * 2.0944) * rad; for (let q = 0; q < 3; q++) P.push(at[q] + a[q] * x + w[q] * y); K.push(...(up ? [1, 1, 1] : pale)); }
+        if (j) for (let m = 0; m < 3; m++) { const a0 = o + (j - 1) * 3 + m, a1 = o + (j - 1) * 3 + (m + 1) % 3; F.push(a0, a1, a0 + 3, a1, a1 + 3, a0 + 3); } } } }
+  h.geometry.dispose(); const G = h.geometry = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); G.setAttribute('color', new THREE.Float32BufferAttribute(K, 3)); G.setIndex(F); G.computeVertexNormals(); };
+const DRAWN = /^(ll|lb|ln|lk|sh|sb|fd)_/;
+const makeup = () => { ink.inkSh.value.set(hue('shadow')); ink.inkLn.value.set(hue('liner')); ink.inkA.value.set(amt('sh_k'), amt('sh_h'), amt('sh_o'), amt('sb_k')); ink.inkB.value.set(amt('ln_w') * 100, amt('ln_x') * 100, (amt('ln_a') * 100 + 14) * Math.PI / 180, amt('ln_s')); ink.inkC.value.set(amt('lk_w') * 100, amt('fd_k'), 0, 0); strands(); draw(); };
+// a shut lid follows the line of the lower one
+const bent = {}, meet = () => { const c = Math.min(1, Math.max(0, (eff.x_lid || 0) / 100)); for (const k of ['eu_i', 'eu_m', 'eu_o', 'ec_ox']) { const w = k === 'ec_ox' ? -.8 * c * Math.min(0, eff[k] || 0) : c * ((eff[k.replace('u', 'l')] || 0) - (eff[k] || 0)), d = w - (bent[k] || 0), {ix, v} = S[k]; if (Math.abs(d) < 1e-6) continue; bent[k] = w; for (let q = 0, j = 0; q < ix.length; q++, j += 3) { const i = ix[q] * 3; soft[i] += v[j] * d; soft[i + 1] += v[j + 1] * d; soft[i + 2] += v[j + 2] * d; } } };
+const EYE = ['iris', 'eye_open', 'eye_w', 'iris_x', 'iris_z'];             // the picture on the eyeball is counter-scaled, so the iris stays round
+const iris = () => { const g = mesh.eye.geometry.attributes.uv, q = k => 1 + (peek ? 0 : eff[k] || 0) / 100, k = q('iris'), w = q('eye_w'), h = q('eye_open'), a = mesh.eye.a;
+  for (let i = 0; i < g.count; i++) { let u = uv0[(a + i) * 2], v = uv0[(a + i) * 2 + 1]; const left = u < .5, c = D.iris[left ? 0 : 1], mu = c[0] + (left ? -1 : 1) * .25 / 56, mv = c[1] - 1.5 / 42; u = mu + (u - mu) * w; v = mv + (v - mv) * h; g.setXY(i, c[0] + (u - c[0]) / k - (left ? 1 : -1) * amt('iris_x') * 100 / 112, c[1] + (v - c[1]) / k - amt('iris_z') * 100 / 42); } g.needsUpdate = true; draw(); };
+const one = (id, v) => { const s = S[id]; v = Math.min(s.hi, Math.max(s.lo, Number(v) || 0)); if (v === val[id]) return; add(id, v - val[id]); val[id] = v; meet(); if (s.mix || EYE.includes(id)) iris(); if (id === 'pupil') dye('iris'); solve(id === 'x_lid' || /^e[ulc]_/.test(id) ? segs().filter(o => ['face', 'lash', 'brow'].includes(o.seg.name)) : segs(id)); if (DRAWN.test(id)) makeup(); };
+const set = v => { hush(true); hard.fill(0); soft.fill(0); for (const k in eff) eff[k] = 0; for (const k in bent) bent[k] = 0; for (const id in S) { const s = S[id]; val[id] = Math.min(s.hi, Math.max(s.lo, Number(v?.[id]) || 0)); add(id, val[id]); } meet(); solve(segs()); iris(); dye('iris'); makeup(); sync(); keep(); };
+const now = () => ({values: Object.fromEntries(Object.entries(val).filter(([, v]) => v).map(([k, v]) => [k, +v.toFixed(2)])), look: {...look, colors: {...look.colors}}});
+const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(now())); } catch {} };
+// ---- speech: the mouth moves over the face's own values, which stay as they are (val, saving and undo know nothing of it)
+const lent = {};                                       // what the speech adds to each slider at the moment
+const mouthing = shares => { const v = shares && speech.blend(shares, val); for (const k of speech.SLIDERS) { const d = (v ? v[k] - val[k] : 0) - (lent[k] || 0); if (Math.abs(d) < 1e-4) continue; add(k, d); lent[k] = (lent[k] || 0) + d; }
+  solve(mode === 'skin' ? [mesh.face, mesh.lining, mesh.mouth] : cast.filter(o => ['face', 'lining', 'mouth', 'skull', 'muscle'].includes(o.seg.name)), true); if (mode === 'muscle') flex(); };
+let talk = null;                                       // {line, t0, tell}: the line being spoken
+const hush = clean => { const t = talk; talk = null; if (clean) for (const k in lent) lent[k] = 0; else if (t) mouthing(null); t?.tell(''); };
+const say = (steps, slow, tell = () => {}) => { hush(); if (!steps.length) return; const line = speech.timed(steps, slow), me = talk = {line, t0: performance.now(), tell}; let last;
+  const go = () => { if (talk !== me) return; const t = performance.now() - me.t0; if (t >= line.ms) return hush(); mouthing(speech.mix(line, t)); const s = speech.said(line, t); if (s !== last) tell(last = s); requestAnimationFrame(go); }; go(); };
+// ---- look: hair, clothes, colours. Faces saved before looks existed are bare slider values and wear the knight's.
+const HUES = [['hair', '髪'], ['brow', '眉'], ['skin', '肌'], ['iris', '瞳'], ['lip', '唇'], ['lid', 'まぶた'], ['cloth', '服'], ['trim', '差し色'], ['lash', 'まつ毛'], ['liner', 'アイライン'], ['shadow', 'アイシャドウ']], LASH = ['lash', 'liner', 'shadow'], LASHES = [['line', '線（アニメ調）'], ['hair', '毛'], ['both', '線と毛'], ['none', 'なし']], hex = c => /^#[0-9a-f]{6}$/i.test(c) ? c.toLowerCase() : null;
+const full = l => { const has = (list, k, d) => list.some(i => i[0] === k) ? k : d, q = D.look, c = {}; for (const [k] of HUES) { const v = hex(l?.colors?.[k]); if (v) c[k] = v; } return {hair: has(D.hairs, l?.hair, q.hair), outfit: has(D.outfits, l?.outfit, q.outfit), circlet: l?.circlet ?? q.circlet, colors: c, ...(LASHES.slice(1).some(i => i[0] === l?.lash) ? {lash: l.lash} : {}), ...(/^hairs\/[\w-]+\.glb$/.test(l?.wig) ? {wig: l.wig, ...(hex(l.wigc) ? {wigc: hex(l.wigc)} : {}), ...(l.plain ? {plain: true} : {})} : {}), ...(/^wears\/[\w-]+\.glb$/.test(l?.wear) ? {wear: l.wear, ...(l.stock ? {stock: true} : {})} : {}), ...(/^skins\/[\w-]+\.jpg$/.test(l?.skin) ? {skin: l.skin, ...(l.bare ? {bare: true} : {})} : {})}; };
+const wears = k => D.wear[look.outfit][k], plain = k => k === 'cloth' || k === 'trim' ? wears(k)?.[1] : D.swatches[k][0], hue = k => look.colors[k] || plain(k);
+const skins = {}, paper = () => look.skin && !look.bare ? skins[look.skin] : null;       // pictures of skin, by file
+const film_ = async () => { const k = look.skin; if (k && !look.bare && !skins[k]) { const i = new Image(); i.src = k; try { await i.decode(); } catch { console.warn('no picture', k); return; }
+    const n = 1024, c = el('canvas', {width: n, height: n}), x = c.getContext('2d', {willReadFrequently: true}); x.drawImage(i, 0, 0, n, n); const d = x.getImageData(0, 0, n, n).data, m = D.get('map'), v = new Float32Array(m.length / 2 * 3), t = new THREE.Color();
+    for (let j = 0; j < m.length / 2; j++) { const q = (Math.min(n - 1, (1 - m[j * 2 + 1] / 65535) * n | 0) * n + Math.min(n - 1, m[j * 2] / 65535 * n | 0)) * 4; t.setRGB(d[q] / 255, d[q + 1] / 255, d[q + 2] / 255, THREE.SRGBColorSpace); t.toArray(v, j * 3); }
+    skins[k] = {v, map: Object.assign(new THREE.Texture(i), {colorSpace: THREE.SRGBColorSpace, anisotropy: 8, needsUpdate: true})}; }
+  if (k === look.skin) { const p = paper(); film.on.value = p ? 1 : 0; if (p) film.pic.value = p.map; show(); dye('skin'); dye('iris'); } };
+// a wider or narrower pupil: the picture is drawn out from, or in towards, its middle
+const swell = () => { const p = amt('pupil'); if (!p) return; const w = eyes.A.width, h = eyes.A.height, kx = 112 / w, ky = 42 / h, r0 = 6, rx = Math.ceil(r0 / kx), ry = Math.ceil(r0 / ky); for (const [u, v] of D.iris) { const cx = u * w, cy = (1 - v) * h, X = Math.round(cx) - rx, Y = Math.round(cy) - ry, a = eyes.x.getImageData(X, Y, rx * 2, ry * 2), o = new ImageData(rx * 2, ry * 2);
+    for (let j = 0; j < ry * 2; j++) for (let i = 0; i < rx * 2; i++) { const dx = X + i + .5 - cx, dy = Y + j + .5 - cy, r = Math.hypot(dx * kx, dy * ky) / r0, f = r < 1 ? 1 / (1 + p * (1 - r) ** 1.5 * 1.2) : 1, gx = cx + dx * f - X - .5, gy = cy + dy * f - Y - .5, x0 = Math.min(rx * 2 - 2, Math.max(0, Math.floor(gx))), y0 = Math.min(ry * 2 - 2, Math.max(0, Math.floor(gy))), fx = Math.min(1, Math.max(0, gx - x0)), fy = Math.min(1, Math.max(0, gy - y0)), q = (y0 * rx * 2 + x0) * 4, z = (j * rx * 2 + i) * 4;
+      for (let c = 0; c < 4; c++) o.data[z + c] = (a.data[q + c] * (1 - fx) + a.data[q + 4 + c] * fx) * (1 - fy) + (a.data[q + rx * 8 + c] * (1 - fx) + a.data[q + rx * 8 + 4 + c] * fx) * fy; } eyes.x.putImageData(o, X, Y); } };
+const dye = (k = null) => { const M = mesh.mats, on = q => !k || k === q, ratio = q => { const c = look.colors[q]; if (!c) return [1, 1, 1]; const t = new THREE.Color(c); return [t.r, t.g, t.b].map((x, i) => x / D.base[q][i]); };
+  const wash = (o, f) => { const a = o.geometry.attributes.color; for (let i = 0; i < o.m * 3; i++) a.array[i] = tint[o.a * 3 + i] = tint0[o.a * 3 + i] * f[i % 3]; a.needsUpdate = true; };
+  if (on('skin') || on('lip') || on('lid')) { const o = mesh.face, a = o.geometry.attributes.color, s = ratio('skin'), p = look.colors.lip ? ratio('lip') : s, e = ratio('lid'), w = D.tone; for (let i = 0; i < o.m; i++) for (let c = 0; c < 3; c++) { const j = o.a * 3 + i * 3 + c, l = w[i * 2] / 255, d = w[i * 2 + 1] / 255; a.array[i * 3 + c] = tint[j] = tint0[j] * (s[c] * (1 - l) + p[c] * l) * (1 - d + e[c] * d); } const v = paper()?.v; if (v) for (let i = 0; i < v.length; i++) a.array[i] = tint[o.a * 3 + i] = v[i]; a.needsUpdate = true; }
+   if (on('hair') && wigged()) { const {dye: y} = wigged(), c = look.colors.hair; y.w = c && c !== look.wigc ? 1 : 0; y.c.set(c || '#fff'); }
+   if (on('hair')) for (const o of cast) if (o.seg.name === 'hair' && worn(o)) wash(o, ratio('hair'));
+  if (on('brow')) look.colors.brow ? M.brow.color.set(look.colors.brow) : M.brow.color.setRGB(...D.mats.brow);
+  if (on('lash')) { look.colors.lash ? M.lash.color.set(look.colors.lash) : M.lash.color.setRGB(...D.mats.lash); M.hairs.color.set(hue('lash')); } if (on('liner') || on('shadow')) makeup();
+  if (on('cloth') || on('trim')) for (const m in D.cloth) M['c_' + m].color.set(m === wears('cloth')[0] ? hue('cloth') : m === wears('trim')?.[0] ? hue('trim') : D.cloth[m].color);
+  const ink = paper()?.map.image, big = '|' + (eff.pupil || 0); if (ink && eyes.c !== look.skin + big) { eyes.c = look.skin + big; const x = eyes.x, w = eyes.A.width, h = eyes.A.height, n = ink.width, k = Math.floor(n * 5 / 32), l = Math.floor(n * 5 / 12); x.save(); x.translate(w, 0); x.rotate(Math.PI / 2); x.drawImage(ink, n - k, 0, k, l, 0, 0, h, w); x.restore(); swell(); eyes.needsUpdate = true; }
+  if (!ink && on('iris') && eyes.c !== hue('iris') + big) { const h = hue('iris'); eyes.c = h + big; const c = look.colors.iris ? [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255) : [1, .66, .15], order = [0, 1, 2].sort((a, b) => c[b] - c[a] || a - b), n = eyes.A.data.length, out = new ImageData(eyes.A.width, eyes.A.height), a = eyes.A.data, b = eyes.B.data, o = out.data;
+    order.forEach((ch, r) => { const f = c[ch] * D.bmax; for (let i = 0; i < n; i += 4) o[i + ch] = a[i + ch] + b[i + r] * f; }); for (let i = 3; i < n; i += 4) o[i] = 255; eyes.x.putImageData(out, 0, 0); swell(); eyes.needsUpdate = true; } draw(); };
+const wear = () => { show(); solve(segs()); dye(); film_(); wig_(); wear_(); const k = look.outfit === 'knight'; $('refl').hidden = !k; if (!k && +$('ref').value) { $('ref').value = 0; $('ref').oninput(); } };
+const open = d => { const bare = !d?.values; look = full(bare ? null : d.look); set(bare ? d : d.values); wear(); if (part === 'look') select(part); };
+const past = [], next = []; let last = '';
+const commit = () => { const n = JSON.stringify(now()); if (n === last) return; past.push(last); if (past.length > 200) past.shift(); next.length = 0; last = n; keep(); marks(); };
+const step = (a, b) => { if (!a.length) return; b.push(last); last = a.pop(); open(JSON.parse(last)); marks(); };
+
+// ---------------------------------------------------------------- panel
+const rows = {};
+const marks = () => { $('undo').disabled = !past.length; $('redo').disabled = !next.length; $('zero').disabled = !Object.values(val).some(v => v);
+  for (const b of $('parts').children) b.classList.toggle('on', Object.values(S).some(s => s.part === b.id.slice(2) && val[s.id])); };
+const sync = () => { flex(); for (const id in rows) { const r = rows[id], s = S[id], v = val[id], q = x => (x - s.lo) / (s.hi - s.lo) * 100; if (document.activeElement !== r.n) r.n.value = +v.toFixed(1); r.r.value = v; r.b.style.visibility = v ? 'visible' : 'hidden';
+    r.r.style.setProperty('--a', Math.min(q(0), q(v)) + '%'); r.r.style.setProperty('--b', Math.max(q(0), q(v)) + '%'); }
+  for (const b of document.querySelectorAll('.types button')) if (b.keys) press(b, b.keys.every(k => Math.abs(val[k] - (b.v[k] || 0)) < .05)); };
+const row = s => { const u = s.unit === 'mm' ? .1 : 1;
+  const r = el('input', {type: 'range', id: 'r-' + s.id, min: s.lo, max: s.hi, step: u}), n = el('input', {type: 'number', id: 'n-' + s.id, min: s.lo, max: s.hi, step: u}), b = el('button', {type: 'button', textContent: '↺', title: '0に戻す'});
+  n.setAttribute('aria-label', s.label + 'の数値'); b.setAttribute('aria-label', s.label + 'を0に戻す');
+  r.oninput = () => { one(s.id, r.value); glow(); sync(); }; r.onchange = () => commit(); n.onchange = () => { one(s.id, n.value); n.value = +val[s.id].toFixed(1); sync(); commit(); }; b.onclick = () => { one(s.id, 0); sync(); commit(); };
+  const d = el('div', {className: 'row'}, el('label', {htmlFor: r.id, textContent: s.label}), b, el('span', {className: 'num'}, n, s.unit), r);
+  d.onpointerenter = e => { if (e.pointerType === 'mouse') glow(s); }; d.onpointerleave = () => glow(); rows[s.id] = {r, n, b}; return d; };
+let saved = [], relist = () => shelf();                                         // characters in the database, newest first: [id, {name, values, look}]
+const take = (id, v) => { open({values: v.values, look: v.look}); at = id; relist(); commit(); };
+const shelf = () => { const h = $('kept'); if (!h) return; h.hidden = !saved.length; h.replaceChildren(el('h2', {textContent: '保存したキャラを開く'}), el('div', {className: 'types'}, ...saved.map(([id, v]) => { const b = el('button', {type: 'button', textContent: String(v.name)}); press(b, at === id); b.onclick = () => take(id, v); return b; })), el('p', {textContent: '直したら、右上の「保存」から上書きするか、別の名前で残せます。'})); };
+const inks = list => [el('h2', {textContent: '色'}), ...list.map(([q, name]) => { const own = plain(q), inp = el('input', {type: 'color', id: 'c-' + q, value: hue(q)}), dots = [...new Set([own, ...D.swatches[q]])].map(c => { const i = el('i'); i.style.background = c; const b = el('button', {type: 'button', title: c}, i); b.setAttribute('aria-label', name + 'の色 ' + c); b.c = c; b.onclick = () => { put(c); commit(); }; return b; });
+      const mark = () => dots.forEach(b => press(b, b.c === hue(q))), put = c => { if (c === own) delete look.colors[q]; else look.colors[q] = c; inp.value = c; dye(q); mark(); }; inp.setAttribute('aria-label', name + 'の色を選ぶ'); inp.oninput = () => put(inp.value); inp.onchange = () => commit(); mark(); return el('div', {className: 'hue'}, el('span', {textContent: name}), ...dots, inp); })];
+const GROUPS = {eye: [['大きさと向き', ''], ['まぶたの線', '目の縁を、場所ごとに上下・左右へ動かします。', /^e[ulc]_/], ['二重とまぶた', '', /^(fold_|hood|lid$|bag)/], ['瞳', '', /^(iris|pupil)/]],
+  lash: [['まつ毛（毛）', '「毛」か「線と毛」を選ぶと見えます。', /^l[lb]_/], ['線（アニメ調）', '', /^lash_s/], ['アイライン', '目の縁に描く線です。', /^l[nk]_/], ['アイシャドウと二重の線', '', /^(s[hb]|fd)_/]]};
+const select = k => { part = k; for (const b of $('parts').children) press(b, b.id === 'p-' + k); for (const i in rows) delete rows[i];
+  const P = $('panel'), mine = D.sliders.filter(s => s.part === k), box = [];
+  const pick = (title, items, f, on) => box.push(el('h2', {textContent: title}), el('div', {className: 'types'}, ...items.map(([id, name]) => { const b = el('button', {type: 'button', textContent: name}); press(b, on(id)); b.onclick = () => { const y = P.scrollTop; f(id); select(k); P.scrollTop = y; commit(); }; return b; })));
+  if (k === 'lash') pick('まつ毛の種類', LASHES, v => { if (v === 'line') delete look.lash; else look.lash = v; show(); makeup(); }, v => v === (look.lash || 'line'));
+  if (k === 'look') { box.push(el('div', {id: 'kept', hidden: true}));
+    pick('ひな形から始める', D.starters.map((s, i) => [i, s[0]]), i => { open({values: D.starters[i][1], look: D.starters[i][2]}); at = null; }, () => false); box.push(el('p', {textContent: 'いまの顔は置きかわります。「元に戻す」で戻せます。'}));
+    box.push(el('div', {className: 'bone'}, el('h2', {className: 'bone'}, el('b', {textContent: '骨'}), '骨格の型'), el('p', {textContent: '骨と肉をまとめて動かします。各部位の調整はこの上に重なります。'}), ...D.macros.map(m => row(S[m.id]))));
+    if (look.wig) { pick('絵の髪', [[true, '絵の髪を使う'], [false, '下の髪型を使う']], v => { if (v) delete look.plain; else look.plain = true; wear(); }, v => v === !look.plain); box.push(el('p', {textContent: '参考画像から形と色を写し取った髪です。顔の形を変えると付いて動き、下の「髪」の色で染められます。'})); }
+    pick('髪型', D.hairs, v => { look.hair = v; if (look.wig) look.plain = true; wear(); }, v => v === look.hair && !(look.wig && !look.plain)); if (look.wear) { pick('絵の服', [[true, '絵の服を使う'], [false, '下の服を使う']], v => { if (v) delete look.stock; else look.stock = true; wear(); }, v => v === !look.stock); box.push(el('p', {textContent: '参考画像から形と色を写し取った服です。首の太さと肩幅に付いて動きます。色は変えられません。'})); }
+    pick('服', D.outfits, v => { look.outfit = v; if (look.wear) look.stock = true; wear(); }, v => v === look.outfit && !(look.wear && !look.stock)); pick('額飾り', [[true, 'あり'], [false, 'なし']], v => { look.circlet = v; wear(); }, v => v === look.circlet);
+    if (look.skin) { pick('肌と目の絵', [[true, '絵を貼る'], [false, '貼らない']], v => { if (v) delete look.bare; else look.bare = true; wear(); }, v => v === !look.bare); box.push(el('p', {textContent: '参考画像から写し取った肌・眉・目です。貼っている間は、肌・唇・まぶた・眉・瞳の色と、眉のスライダーは効きません。'})); }
+    box.push(...inks(HUES.filter(([q]) => !LASH.includes(q) && plain(q) && !(look.wear && !look.stock && ['cloth', 'trim'].includes(q)) && !(look.skin && !look.bare && ['brow', 'skin', 'iris', 'lip', 'lid'].includes(q))))); }
+  for (const [p, title, items] of D.presets) if (p === k) { const keys = [...new Set(items.flatMap(i => Object.keys(i[1])))];
+    box.push(el('h2', {textContent: title}), el('div', {className: 'types'}, ...items.map(([name, v]) => { const b = el('button', {type: 'button', textContent: name}); b.keys = keys; b.v = v; b.onclick = () => { for (const i of keys) one(i, v[i] || 0); sync(); commit(); }; return b; }))); }
+  if (k === 'say') box.push(...speaking());
+  const thin = {expr: ['筋肉の縮み', '筋肉を縮めると、皮膚が付け根のほうへ引かれます。「筋肉」表示で、縮んだ筋肉が明るくなります。'], muscle: ['筋肉の発達', '筋肉が厚くなると、上の皮膚が持ち上がります。マイナスにするとやせます。']}[k];
+  if (thin) box.push(el('div', {className: 'muscle'}, el('h2', {className: 'muscle'}, el('b', {textContent: '筋'}), thin[0]), el('p', {textContent: thin[1]}), ...mine.map(row)));
+  else if (k !== 'look') for (const [cls, tag, title, note, f] of [['bone', '骨', k === 'all' ? '骨ごと変える' : '土台の骨', k === 'all' ? '骨・皮膚・髪がまとめて動きます。' : '骨を動かすと、付いている皮膚も一緒に動きます。', s => s.layer !== 'flesh'], ['flesh', '肉', '皮膚と肉', '骨はそのままで、表面だけを変えます。', s => s.layer === 'flesh']]) {
+    const l = mine.filter(f); if (cls === 'flesh' && GROUPS[k]) { const first = GROUPS[k], taken = s => first.find(g => g[2]?.test(s.id)) || first.find(g => !g[2]); for (const g of first) box.push(el('div', {className: cls}, el('h2', {className: cls}, el('b', {textContent: k === 'lash' ? '目' : tag}), g[0]), ...(g[1] ? [el('p', {textContent: g[1]})] : []), ...l.filter(s => taken(s) === g).map(row))); if (k === 'lash') box.push(...inks(HUES.filter(([q]) => LASH.includes(q)))); continue; }
+    if (l.length) box.push(el('div', {className: cls}, el('h2', {className: cls}, el('b', {textContent: tag}), title), el('p', {textContent: note}), ...l.map(row))); }
+  const a = (t, href) => el('a', {textContent: t, href, target: '_blank', rel: 'noopener'});
+  box.push(el('p', {id: 'credit'}, '頭蓋骨：', a('BodyParts3D', 'https://dbarchive.biosciencedbc.jp/en/bodyparts3d/desc.html'), ', © The Database Center for Life Science, ', a('CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/'), '（この顔に合わせて変形・簡略化）。騎士の三面図は、顔を約6%面長にする前の絵です。'));
+  P.replaceChildren(...box); P.scrollTop = 0; if (k === 'look') shelf(); sync(); };
+// the panel for speech: a line to speak, and every sound by itself
+const sp = {line: 'こんにちは。Hello!', slow: 1, hold: false};
+const speaking = () => { const note = el('p', {id: 'said', role: 'status'}), cap = t => note.textContent = t, inp = el('input', {id: 'line', maxLength: 200, value: sp.line, placeholder: 'ひらがな・カタカナ・英語', autocomplete: 'off'}); inp.setAttribute('aria-label', '話す言葉'); inp.oninput = () => sp.line = inp.value;
+  const pick = (items, now_, f) => { const l = items.map(([v, name]) => { const b = el('button', {type: 'button', textContent: name}); press(b, v === now_()); b.onclick = () => { f(v); l.forEach((q, i) => press(q, items[i][0] === now_())); }; return b; }); return el('div', {className: 'types'}, ...l); };
+  const go = el('button', {className: 'main', textContent: '話す'}), stop = el('button', {type: 'button', className: 'alt', textContent: '止める'}); stop.onclick = () => hush();
+  const form = el('form', {id: 'talk'}, inp, go, stop); form.onsubmit = e => { e.preventDefault(); const {steps, unread} = speech.read(sp.line), no = unread.length ? '読めない字は飛ばします：' + unread.join(' ') + '（漢字や数字は、ひらがなで入れてください）' : ''; if (!steps.length) return cap(no || '話す言葉を入れてください。'); say(steps, sp.slow, t => cap(t || no)); };
+  // one sound: shown in motion, or put into the sliders of 表情, where it can be changed, undone and saved
+  const key = (name, eg, steps) => { const b = el('button', {type: 'button', title: eg || name}, name, ...(eg ? [el('small', {textContent: eg})] : [])); b.onclick = () => { if (!steps.length) return cap('h は息だけの音で、口の形は次の母音と同じです。'); if (!sp.hold) return say(steps.map(s => ({...s, ms: s.ms * 1.6 + 260 / steps.length, text: name})), sp.slow, cap);
+      hush(); const v = speech.SHAPES[steps[0].shape][1]; for (const k of speech.SLIDERS) one(k, v[k] || 0); sync(); commit(); cap('「' + name + '」の形を「表情」のスライダーに入れました。'); }; return b; };
+  return [el('h2', {textContent: '言葉を話す'}), form, note, pick([[1.7, 'ゆっくり'], [1, 'ふつう'], [.75, 'はやい']], () => sp.slow, v => sp.slow = v), el('p', {textContent: '入れた言葉に合わせて口が動きます。音は出ません。漢字は読めないので、ひらがなで入れてください。'}),
+    el('h2', {textContent: '音ごとに見る'}), pick([[false, '動かして見る'], [true, 'その形で止める']], () => sp.hold, v => { sp.hold = v; }), el('p', {textContent: '「その形で止める」は、口の形を「表情」のスライダーに入れます。そこで直したり、「元に戻す」で戻したりできます。'}),
+    el('h2', {textContent: '日本語の母音'}), el('div', {className: 'types sounds'}, ...[...'あいうえおん'].map(k => key(k, '', speech.read(k).steps))),
+    el('h2', {textContent: '英語のフォニックス（42音）'}), ...speech.GROUPS.map(g => el('div', {className: 'types sounds'}, ...g.map(([id, eg]) => key(id === 'ck' ? 'c k' : id.toLowerCase(), eg, speech.sound(id))))) ]; };
+// tint what a slider moves, or a whole part after a click
+const flex = (s, whole) => { if (!mesh.muscles) return; const hit = s && D.owner[s.id]; for (const k in mesh.muscles) { let t = 0; for (const i in D.owner) if (i[0] === 'x' && D.owner[i] === k) t = Math.max(t, (val[i] + (lent[i] || 0)) / 100); const e = mesh.muscles[k].material; e.emissive.setRGB(.5, .02, .01).multiplyScalar(.75 * t); if (k === hit || k === whole) e.emissive.setRGB(.55, .3, .02); } draw(); };
+const glow = (s, whole) => { if (!tint) return; flex(s); const red = [.75, .06, .05], o = mesh.face, g = o.geometry.attributes.color, w = new Float32Array(o.m);
+    if (whole) for (let i = 0; i < o.m; i++) w[i] = own[o.a + i] === whole - 1 ? .55 : 0;
+    else if (s?.ix) { let mx = 0; const L = new Float32Array(s.ix.length); for (let q = 0; q < L.length; q++) { const i = s.ix[q]; if (i >= o.a && i < o.a + o.m) mx = Math.max(mx, L[q] = Math.hypot(s.v[q * 3], s.v[q * 3 + 1], s.v[q * 3 + 2])); } for (let q = 0; q < L.length; q++) if (L[q]) w[s.ix[q] - o.a] = .6 * L[q] / mx; }
+    for (let i = 0; i < o.m; i++) for (let c = 0; c < 3; c++) g.array[i * 3 + c] = tint[(o.a + i) * 3 + c] * (1 - w[i]) + red[c] * w[i]; g.needsUpdate = true; draw(); };
+const setMode = m => { mode = m; for (const k of ['skin', 'xray', 'muscle', 'bone']) press($('m-' + k), k === m); show(); flex(); };
+const show = () => { const x = mode === 'xray' || mode === 'muscle', f = mesh.face.material; mesh.skull.visible = mode !== 'skin'; mesh.face.visible = mode !== 'bone'; f.transparent = x; f.opacity = mode === 'muscle' ? .2 : x ? .42 : 1; for (const k in mesh.muscles) mesh.muscles[k].visible = mode === 'muscle'; f.depthWrite = !x; f.needsUpdate = true; mesh.face.castShadow = !x; mesh.face.renderOrder = x ? 5 : 0; mesh.skull.castShadow = mode !== 'skin';
+  for (const k of ['eye', 'brow', 'lash']) mesh[k].visible = mode !== 'bone'; mesh.lash.visible &&= lined(); strands(); if (paper()) mesh.brow.visible = false; mesh.mouth.visible = mesh.lining.visible = mode === 'skin'; for (const o of cast) { const n = o.seg.name; if (n === 'hair' || n === 'circlet') o.visible = hairOn && mode === 'skin' && worn(o); else if (n === 'cloth') o.visible = worn(o); } for (const k in dresses) dresses[k].visible = dresses[k] === dressed(); for (const k in wigs) { wigs[k].visible = hairOn && mode === 'skin' && wigs[k] === wigged(); wigs[k].castShadow = !paper(); } press($('hair'), hairOn && mode === 'skin'); $('hair').disabled = mode !== 'skin'; draw(); };
+const ui = () => {
+  for (const [k, name] of D.parts.flatMap(p => p[0] === 'expr' ? [p, ['say', '話す']] : [p])) { const b = el('button', {id: 'p-' + k, type: 'button', textContent: name}); b.onclick = () => select(k); $('parts').append(b); }
+  VIEWS.forEach(([n, a, e], i) => { const b = el('button', {id: 'v' + i, type: 'button', textContent: n}); b.onclick = () => place(a, e); $('views').append(b); });
+  for (const k of ['skin', 'xray', 'muscle', 'bone']) $('m-' + k).onclick = () => setMode(k);
+  $('hair').onclick = () => { hairOn = !hairOn; show(); };
+  const pk = on => { if (peek === on) return; peek = on; press($('before'), on); solve(segs()); iris(); dye('iris'); makeup(); };
+  $('before').onpointerdown = () => pk(true); for (const e of ['pointerup', 'pointerleave', 'pointercancel', 'blur', 'keyup']) $('before').addEventListener(e, () => pk(false)); $('before').onkeydown = e => { if (e.key === ' ' || e.key === 'Enter') pk(true); };
+  $('undo').onclick = () => step(past, next); $('redo').onclick = () => step(next, past); $('zero').onclick = () => { set({}); if (part === 'look') select(part); commit(); };
+  addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && !/^(text|number)$/.test(e.target.type || '') && e.target.tagName !== 'TEXTAREA') { const k = e.key.toLowerCase(); if (k === 'z' && !e.shiftKey) { e.preventDefault(); step(past, next); } else if (k === 'y' || k === 'z') { e.preventDefault(); step(next, past); } } });
+  $('ref').oninput = () => { const v = +$('ref').value; $('ref').style.setProperty('--a', '0%'); $('ref').style.setProperty('--b', v + '%'); const c = v ? ortho : persp;
+    if (c !== cam) { const a = Math.atan2(cam.position.x, cam.position.z) * 180 / Math.PI; cam = c; ctl.object = c; if (v) place(Math.abs(a) > 45 ? 90 : 0); else ctl.update(); } draw(); };
+  select(part); let x0, y0; const cv = $('view'); cv.onpointerdown = e => { x0 = e.clientX; y0 = e.clientY; };
+  cv.onpointerup = e => { if (Math.hypot(e.clientX - x0, e.clientY - y0) > 5) return; const b = cv.getBoundingClientRect(), rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2((e.clientX - b.left) / b.width * 2 - 1, 1 - (e.clientY - b.top) / b.height * 2), cam);
+    const h = rc.intersectObjects(mode === 'muscle' ? Object.values(mesh.muscles) : (mode === 'bone' ? ['skull'] : ['face', 'eye', 'brow', 'lash', 'mouth']).map(k => mesh[k]))[0]; if (!h) return; if (mode === 'muscle') { const k = h.object.seg.id; if (part !== 'expr') select('muscle'); for (const i in rows) if (D.owner[i] === k) { rows[i].r.closest('.row').scrollIntoView({block: 'center'}); rows[i].r.focus({preventScroll: true}); break; } flex(null, k); setTimeout(() => flex(), 900); return; } const q = own[h.object.a + h.face.a]; select(D.parts[q][0]); if (mode !== 'bone') { glow(null, q + 1); setTimeout(() => glow(), 700); } };
+  saving(); marks(); };
+
+// ---------------------------------------------------------------- reference pictures: kept in this browser only
+const pictures = () => { const RK = 'knight-face-refs'; let list = [], cur = null, open = false, db = null;
+  const note = t => $('rnote').textContent = t;
+  const ask = (m, f) => new Promise((ok, no) => { if (!db) return ok(null); try { const t = db.transaction('img', m), q = f(t.objectStore('img')); t.oncomplete = () => ok(q.result); t.onerror = t.onabort = () => no(t.error); } catch (e) { no(e); } });
+  const store = p => { const {url, ...d} = p; return ask('readwrite', o => o.put(d)); };
+  let later; const lazily = p => { clearTimeout(later); later = setTimeout(() => store(p).catch(() => {}), 400); };
+  const remember = () => { try { localStorage.setItem(RK, JSON.stringify({open, cur: cur?.id})); } catch {} };
+  const lay = () => { if (!cur) return; const b = $('pic'); $('big').style.transform = `translate(${cur.x * b.clientWidth}px,${cur.y * b.clientHeight}px) scale(${cur.flip ? -cur.s : cur.s},${cur.s})`; press($('flip'), !!cur.flip); };
+  const paint = () => { const more = el('button', {id: 'more', type: 'button', textContent: '＋追加'}); more.onclick = () => $('file').click();
+    $('thumbs').replaceChildren(...list.map(p => { const b = el('button', {type: 'button', title: p.name}, el('img', {src: p.url, alt: ''})); b.setAttribute('aria-label', '参考画像 ' + p.name); press(b, p === cur); b.onclick = () => { cur = p; paint(); }; return b; }), more);
+    $('thumbs').hidden = !list.length; $('none').hidden = !!cur; $('big').hidden = $('acts').hidden = !cur; $('drop').textContent = '削除'; if (cur) { $('big').src = cur.url; $('big').alt = '参考画像 ' + cur.name; lay(); } remember(); };
+  const toggle = on => { open = on; $('refs').hidden = !on; $('work').classList.toggle('side', on); press($('pics'), on); paint(); };
+  const take = async files => { files = [...files].filter(Boolean); if (!files.length) return; toggle(true); note(''); let bad = 0, unsaved = 0;
+    for (const f of files) { try { let m = await createImageBitmap(f), blob = f; const k = 2400 / Math.max(m.width, m.height);
+          if (k < 1) { const c = el('canvas', {width: Math.round(m.width * k), height: Math.round(m.height * k)}); c.getContext('2d').drawImage(m, 0, 0, c.width, c.height); blob = await new Promise(r => c.toBlob(r, f.type === 'image/png' ? 'image/png' : 'image/jpeg', .92)); } m.close();
+          const p = {id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: Date.now() + list.length / 1e3, name: f.name || '貼り付けた画像', blob, x: 0, y: 0, s: 1, flip: false}; p.url = URL.createObjectURL(blob); list.push(p); cur = p;
+          if (db) await store(p).catch(() => unsaved++); else unsaved++; } catch (e) { bad++; } }
+    paint(); note(bad ? '開けない画像がありました。PNG・JPEG・WebPでお試しください。' : unsaved ? 'この画像は、ページを閉じると消えます。' : ''); };
+  $('pics').onclick = () => toggle(!open); $('first').onclick = () => $('file').click(); $('file').onchange = async e => { const f = [...e.target.files]; e.target.value = ''; await take(f); };
+  addEventListener('paste', e => { const f = [...(e.clipboardData?.files || [])].filter(f => f.type.startsWith('image/')); if (f.length) { e.preventDefault(); take(f); } });
+  const has = e => [...(e.dataTransfer?.types || [])].includes('Files'); let out;
+  addEventListener('dragover', e => { if (!has(e)) return; e.preventDefault(); $('work').classList.add('drop'); clearTimeout(out); out = setTimeout(() => $('work').classList.remove('drop'), 200); });
+  addEventListener('drop', e => { if (!has(e)) return; e.preventDefault(); $('work').classList.remove('drop'); take(e.dataTransfer.files); });
+  // zoom about a point given from the middle of the pane
+  const zoom = (k, px = 0, py = 0) => { if (!cur) return; const b = $('pic'), s = Math.min(12, Math.max(.3, cur.s * k)); k = s / cur.s; cur.x = (px - (px - cur.x * b.clientWidth) * k) / b.clientWidth; cur.y = (py - (py - cur.y * b.clientHeight) * k) / b.clientHeight; cur.s = s; lay(); lazily(cur); };
+  const mid = e => { const b = $('pic').getBoundingClientRect(); return [e.clientX - b.left - b.width / 2, e.clientY - b.top - b.height / 2]; };
+  const fit = () => { Object.assign(cur, {x: 0, y: 0, s: 1}); lay(); lazily(cur); };
+  $('zin').onclick = () => zoom(1.25); $('zout').onclick = () => zoom(.8); $('fit').onclick = fit; $('flip').onclick = () => { cur.flip = !cur.flip; cur.x = -cur.x; lay(); lazily(cur); };
+  $('drop').onclick = async () => { if ($('drop').textContent === '削除') { $('drop').textContent = '本当に削除'; setTimeout(() => $('drop').textContent = '削除', 3000); return; }
+    const p = cur, i = list.indexOf(p); clearTimeout(later); list.splice(i, 1); cur = list[Math.min(i, list.length - 1)] || null; paint(); URL.revokeObjectURL(p.url); await ask('readwrite', o => o.delete(p.id)).catch(() => {}); };
+  const pts = new Map(), pic = $('pic'); pic.addEventListener('wheel', e => { if (!cur) return; e.preventDefault(); zoom(Math.exp(-e.deltaY * (e.deltaMode ? .05 : .0015)), ...mid(e)); }, {passive: false});
+  pic.onpointerdown = e => { if (!cur) return; pic.setPointerCapture(e.pointerId); pts.set(e.pointerId, mid(e)); }; pic.onpointerup = pic.onpointercancel = e => pts.delete(e.pointerId); pic.ondblclick = () => cur && fit();
+  pic.onpointermove = e => { const a = pts.get(e.pointerId); if (!a || !cur) return; const b = mid(e), o = [...pts].find(([i]) => i !== e.pointerId)?.[1], n = pts.size; pts.set(e.pointerId, b);
+    cur.x += (b[0] - a[0]) / n / pic.clientWidth; cur.y += (b[1] - a[1]) / n / pic.clientHeight; if (o) zoom(Math.hypot(b[0] - o[0], b[1] - o[1]) / Math.max(20, Math.hypot(a[0] - o[0], a[1] - o[1])), (b[0] + o[0]) / 2, (b[1] + o[1]) / 2); else { lay(); lazily(cur); } };
+  new ResizeObserver(lay).observe(pic);
+  (async () => { try { db = await new Promise((ok, no) => { const q = indexedDB.open(RK, 1); q.onupgradeneeded = () => q.result.createObjectStore('img', {keyPath: 'id'}); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); });
+      const old = (await ask('readonly', o => o.getAll())) || []; for (const p of old) p.url = URL.createObjectURL(p.blob); list = [...old.sort((a, b) => a.at - b.at), ...list]; } catch (e) { console.warn(e); }
+    let w = {}; try { w = JSON.parse(localStorage.getItem(RK)) || {}; } catch {} cur ??= list.find(p => p.id === w.cur) || list[0] || null; if (w.open || open) toggle(true); })(); };
+
+
+// ---------------------------------------------------------------- saved faces
+const saving = () => { let db = null, docs = [], pick = null; const note = t => $('note').textContent = t, name = () => $('name').value.trim();
+  $('save').onclick = () => { $('code').value = JSON.stringify(now()); note(''); $('dlg').showModal(); }; $('close').onclick = () => $('dlg').close();
+  $('copy').onclick = async () => { try { await navigator.clipboard.writeText($('code').value); note('コピーしました。'); } catch { $('code').select(); note('選択しました。Ctrl+C（MacはCommand+C）でコピーしてください。'); } };
+  $('paste').onclick = () => { try { const v = JSON.parse($('code').value); if (!v || typeof v !== 'object' || Array.isArray(v)) throw 0; open(v); at = null; shelf(); commit(); note('読み込みました。'); } catch { note('値の形が正しくありません。コピーした文字をそのまま貼り付けてください。'); } };
+  const busy = async (f, ok) => { if (!db) return note('ここでは保存できません。値をコピーして残してください。'); try { await f(); note(ok); } catch (e) { note('保存できませんでした。値をコピーして残してください。'); console.error(e); } };
+  const list = () => { saved = docs.map(d => [d.id, d.data()]); shelf(); $('list').replaceChildren(...docs.map(d => { const v = d.data(), t = new Date(v.at), chosen = pick === d.id;
+    const b = (t, f, c = 'alt') => { const q = el('button', {type: 'button', textContent: t, className: c}); q.onclick = f; return q; };
+    return el('li', {}, el('span', {textContent: String(v.name)}, el('small', {textContent: (at === d.id ? '編集中・' : '') + (chosen ? '3Dモデルにする・' : '') + t.toLocaleString('ja-JP', {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'})})),
+      ...(at === d.id ? [b('上書き', () => busy(() => db.doc('faces/' + d.id).set({name: v.name, ...now(), at: Date.now()}), '「' + v.name + '」を上書きしました。'))] : []), b('開く', () => { take(d.id, v); $('code').value = JSON.stringify(now()); note('「' + v.name + '」を開きました。'); }), b(chosen ? '選択中' : '3Dモデルにする', () => busy(() => db.doc('state/pick').set({id: d.id, name: v.name, values: v.values, look: v.look || null, at: Date.now()}), '「' + v.name + '」を選びました。チャットで「反映して」と伝えてください。'), chosen ? 'main' : 'alt'),
+      b('削除', e => { const q = e.currentTarget; if (q.textContent === '削除') { q.textContent = '本当に削除'; setTimeout(() => q.textContent = '削除', 3000); } else busy(() => db.doc('faces/' + d.id).delete(), '削除しました。'); })); })); };
+  relist = list;
+  $('sf').onsubmit = e => { e.preventDefault(); const n = name() || '無題のキャラ', id = Date.now().toString(36); busy(async () => { await db.doc('faces/' + id).set({name: n, ...now(), at: Date.now()}); at = id; $('name').value = ''; list(); }, '「' + n + '」を保存しました。'); };
+  (async () => { db = await window.claude?.use?.('db').catch(() => null) ?? null; if (!db) return; const bad = e => console.error(e);
+    db.collection('faces').onSnapshot(s => { docs = [...s.docs].sort((a, b) => b.data().at - a.data().at); list(); }, bad); db.doc('state/pick').onSnapshot(s => { pick = s.exists ? s.data().id : null; list(); }, bad); })(); };
+
+R.setAnimationLoop(() => { if (ctl.enableDamping) ctl.update(); if (!dirty) return; dirty = false; const p = cam.position.clone().sub(ctl.target), az = Math.atan2(p.x, p.z), flat = Math.abs(p.y) < 6;
+  rig.rotation.y = az; const v = +$('ref').value / 100; if (mesh.front) for (const [k, a] of [['front', 0], ['side', Math.PI / 2]]) { mesh[k].visible = v > 0 && cam === ortho && flat && Math.abs(az - a) < .03; mesh[k].material.opacity = v; }
+  R.render(scene, cam); });
+boot().catch(e => { console.error(e); const l = $('load'); if (l) l.textContent = '読み込めませんでした。ページを再読み込みしてください。'; });
+</script></body></html>

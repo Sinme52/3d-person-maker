@@ -1,0 +1,2 @@
+{"hair": "bob", "clip": true, "parts": ["jacket", "sleeve", "collar", "neckerchief", "legs", "boots", "hands"],
+ "clothes": [{"kind": "skirt", "waist": 986, "length": 380, "flare": 1.5, "round": 0.77, "bell": 1.05, "pleats": 18, "depth": 14, "colour": "#364159", "shade": "#222840", "line": "#141828", "trims": [[16, 10, "#f4f1f4"]], "band": [6, "#364159"]}]}

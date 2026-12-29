@@ -1,0 +1,164 @@
+{
+ "body": {
+  "legs": 1.2,
+  "trunk": 1.1,
+  "shoulders": 1.0,
+  "waist": 1.0,
+  "hips": 1.05,
+  "chest": 1.05,
+  "hands": 1.06
+ },
+ "face": {
+  "head": {
+   "width": 0.984,
+   "cheek": 0.982,
+   "jaw": 1.008,
+   "chin": 0.751,
+   "length": 7.96,
+   "neck": 1.25,
+   "recede": 4.28
+  },
+  "eyes": {
+   "width": 1.083,
+   "height": 0.719,
+   "tilt": 1.13,
+   "apart": 1.37,
+   "up": 2.77,
+   "iris": 1.088,
+   "lash": 0.887,
+   "crease": 1.075
+  },
+  "brows": {
+   "up": -3.21,
+   "tilt": -1.02,
+   "thick": 1.092,
+   "width": 0.936,
+   "arch": 0.762
+  },
+  "nose": {
+   "up": -4.99,
+   "out": 0.98,
+   "bridge": 5.82
+  },
+  "mouth": {
+   "width": 1.4,
+   "up": -1.61,
+   "lips": 1.25,
+   "muzzle": 0.54
+  },
+  "colours": {
+   "skin": "#f4d8c5",
+   "iris": "#7a4c9c"
+  },
+  "rosy": 0.19
+ },
+ "hair": "sidetail",
+ "parts": [
+  "legs",
+  "boots",
+  "hands"
+ ],
+ "clothes": [
+  {
+   "kind": "top",
+   "hem": 1030,
+   "ease": 18,
+   "slack": 0.07,
+   "gather": 0.16,
+   "cuff": 62,
+   "sleeve": 0.93,
+   "sleeve_ease": 26,
+   "sleeve_slack": 0.02,
+   "collar_ease": 6,
+   "neck": [
+    1284,
+    1302,
+    1306
+   ],
+   "colour": "#efe4d2",
+   "shade": "#cdbda8",
+   "line": "#4a3b33",
+   "sharp": 0.018,
+   "neckband": [
+    8,
+    "#b98f45"
+   ],
+   "cuffs": [
+    6,
+    "#b98f45"
+   ]
+  },
+  {
+   "kind": "skirt",
+   "waist": 990,
+   "length": 665,
+   "flare": 2.25,
+   "fullness": 1.6,
+   "waves": 8,
+   "colour": "#5a3347",
+   "shade": "#40243a",
+   "line": "#1d1018",
+   "trims": [
+    [
+     42,
+     4,
+     "#c39a52"
+    ],
+    [
+     58,
+     4,
+     "#c39a52"
+    ],
+    [
+     74,
+     4,
+     "#c39a52"
+    ],
+    [
+     90,
+     4,
+     "#c39a52"
+    ],
+    [
+     106,
+     4,
+     "#c39a52"
+    ]
+   ],
+   "band": [
+    44,
+    "#b98f45"
+   ]
+  }
+ ],
+ "brow": [
+  "#683e33",
+  "#a0654a"
+ ],
+ "hair_colours": {
+  "lit": "#cb8364",
+  "dark": "#8e594a",
+  "glint": "#dfb29f",
+  "line": "#3d271e",
+  "outline": "#4a2219"
+ },
+ "tights": "#4a2c3b",
+ "bells": [
+  {
+   "at": "ears",
+   "r": 8,
+   "drop": 6,
+   "colour": "#c39a4e"
+  },
+  {
+   "at": [
+    92,
+    30,
+    1346
+   ],
+   "r": 11,
+   "drop": 7,
+   "colour": "#c39a4e"
+  }
+ ]
+}
