@@ -8,6 +8,8 @@
 | 写実寄りの全身（骨、立つ・歩く・手を振る動き、視線つき） | GLB | [`fullbody.md`](.claude/skills/3d-person-maker/references/fullbody.md) |
 | アニメ調の全身 | VRM 1.0 | [`anime.md`](.claude/skills/3d-person-maker/references/anime.md) |
 
+全身の2つは、VRChatのアバターとして使える形（FBX入りの `.unitypackage`）にも書き出せます（[`vrchat.md`](.claude/skills/3d-person-maker/references/vrchat.md)）。
+
 ![絵1枚から作った写実寄りの全身](docs/engineer.jpg)
 
 ## スキルとして使う
@@ -49,6 +51,7 @@
 | `model/` | 頭・骨・筋肉・髪・服・スライダーを作る Python スクリプト |
 | `.claude/skills/3d-person-maker/` | AI が参考画像から人物モデルを作るスキル |
 | `model/figure/` | 写実寄りの全身を作る Python スクリプト |
+| `model/vrchat/` | 全身のモデルをVRChat用に書き出す Python と、Unityの中で組み立てる C# |
 | `model/anime/` | アニメ調の全身キャラクターを作る Python スクリプト（顔エディタとは別の仕組み） |
 | `reference/` | 騎士の三面図と装備図、アニメ調キャラクター（配達員）の三面図 |
 | `docs/` | 見本の画像 |
@@ -391,6 +394,21 @@ model/figure/make_suit.sh human_base_meshes_bundle.blend ゾンビ.glb reference
 | スライダー、部位の型、骨格の型 | `facekit.py` の `P`、`PRESETS`、`MACROS` |
 
 変えたあとは `python model/editor_export.py` で `face.glb` と目の画像を作り直します。頭蓋骨は `python model/skullfit.py <BodyParts3DのOBJフォルダ>` で作り直せます。
+
+## VRChat用に書き出す
+
+```bash
+pip install bpy numpy scipy pillow numba "meshoptimizer==0.2.30a0"
+python model/vrchat/export.py out/florist.vrm out/vrchat --name florist     # 全身のVRMかGLB → out/vrchat/florist.unitypackage
+python model/vrchat/check.py out/florist.vrm out/vrchat/florist             # 書き出したFBXを読み直して、前後を見比べる
+```
+
+VRChatは GLB と VRM を直接は受け取らないので、FBX と絵と、Unityの中で自動で組み立てるスクリプトを1つの `.unitypackage` にまとめます。VRChatのアバター用プロジェクト（Unity 2022.3.22f1）に入れると、プレハブができます。[`docs/vrchat.jpg`](docs/vrchat.jpg) は、変換の前後と、腕を上げた姿・口・まばたき・目の動きです。
+
+- **軽さ**：写実寄りの約60万ポリゴンを6万9千に減らし、消えるしわは法線の絵に写します。材質は4〜5個、メッシュは2個にまとめます。見本の12人は、公開されている上限の表と照らすと、どれもPCの「Good」に入る計算です（VRChatの画面で確かめた値ではありません）。
+- **動くところ**：VRChatの口の形15種、まばたき、視線、髪とスカートの揺れ（PhysBone）、手首のひねり、コートとドレスの裾。口の形は、写実寄りでは録れている22種から選び、アニメ調では5つの母音を混ぜて作ります。
+- **確かめ方**：`check.py` は、書き出したFBXの点が元のモデルと同じ場所にあるか、腕を真横に上げても同じ形になるかを測ります。見本の12人では、ずれは最大0.04 mmでした。
+- **まだできないこと**：Quest・スマートフォン向けの軽い版、手の形で表情を切り替える設定、写実寄りの喜怒哀楽。アニメ調は [lilToon](https://lilxyzw.github.io/lilToon/) を入れていないと、影の段と輪郭線が出ません。
 
 ## 制限
 

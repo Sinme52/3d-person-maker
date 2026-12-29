@@ -1,0 +1,36 @@
+// The skin, clothes and hair of a realistic figure: Unity's own lighting, seen from both sides, with holes where the picture is clear.
+Shader "3D Person Maker/Person"
+{
+    Properties
+    {
+        _Color ("Color", Color) = (1,1,1,1)
+        _MainTex ("Picture", 2D) = "white" {}
+        [Normal] _BumpMap ("Folds", 2D) = "bump" {}
+        _BumpScale ("Folds strength", Range(0,2)) = 1
+        _MetallicGlossMap ("Metal (R), smoothness (A)", 2D) = "white" {}
+        _Metallic ("Metal", Range(0,1)) = 1
+        _Glossiness ("Smoothness", Range(0,1)) = 1
+        _Cutoff ("Cutoff", Range(-0.01,1)) = -0.01
+        [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Hide sides", Int) = 0
+    }
+    SubShader
+    {
+        Tags { "RenderType"="TransparentCutout" "Queue"="AlphaTest" "VRCFallback"="DoubleSidedCutout" }
+        Cull [_Cull]
+        CGPROGRAM
+        #pragma surface surf Standard fullforwardshadows addshadow
+        #pragma target 3.0
+        sampler2D _MainTex, _BumpMap, _MetallicGlossMap;
+        half4 _Color; half _BumpScale, _Metallic, _Glossiness, _Cutoff;
+        struct Input { float2 uv_MainTex; float side : VFACE; };
+        void surf (Input IN, inout SurfaceOutputStandard o)
+        {
+            half4 c = tex2D(_MainTex, IN.uv_MainTex) * _Color; clip(c.a - _Cutoff);
+            half4 m = tex2D(_MetallicGlossMap, IN.uv_MainTex);
+            o.Albedo = c.rgb; o.Metallic = m.r * _Metallic; o.Smoothness = m.a * _Glossiness; o.Alpha = 1;
+            o.Normal = UnpackScaleNormal(tex2D(_BumpMap, IN.uv_MainTex), _BumpScale); o.Normal.z *= IN.side < 0 ? -1 : 1;
+        }
+        ENDCG
+    }
+    FallBack "Standard"
+}
