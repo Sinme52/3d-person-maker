@@ -50,9 +50,10 @@ def crop(im, box, size):
 
 
 def palette(col):
-    """Colours of points -> a small picture and the places of the points on it. The picture is flat colour that changes evenly along the two main directions, so colours in between come out right."""
-    c = col[:, :3]; m = c.mean(0); _, _, D = np.linalg.svd(c - m, full_matrices=False) if len(c) > 2 else (0, 0, np.eye(3)); q = (c - m) @ D[:2].T; lo, hi = q.min(0), np.maximum(q.max(0), q.min(0) + 1e-4); n = 64
-    g = np.stack(np.meshgrid((np.arange(n) + .5) / n, (np.arange(n) + .5) / n), -1); im = m + (lo + (g * 1.1 - .05) * (hi - lo)) @ D[:2]; uv = ((q - lo) / (hi - lo) + .05) / 1.1
+    """Colours of points -> a small picture and the places of the points on it. The picture is flat colour that changes evenly along the two main directions, so colours in between come out right.
+    The points lie on its innermost quarter: seen from afar a picture is read from smaller and smaller copies, and those must not mix in what lies beside it on the sheet."""
+    c = col[:, :3]; m = c.mean(0); _, _, D = np.linalg.svd(c - m, full_matrices=False) if len(c) > 2 else (0, 0, np.eye(3)); q = (c - m) @ D[:2].T; lo, hi = q.min(0), np.maximum(q.max(0), q.min(0) + 1e-4); n, s = 64, 16
+    k = ((np.arange(n) + .5 - (n - s) / 2) / s).clip(0, 1); im = m + (lo + np.stack(np.meshgrid(k, k), -1) * (hi - lo)) @ D[:2]; uv = ((q - lo) / (hi - lo) * s + (n - s) / 2) / n
     return Image.fromarray((to_srgb(im.clip(0, 1)) * 255 + .5).astype('u1')), uv
 
 
@@ -62,7 +63,7 @@ def sheet(fig, page, parts, most):
     for p in parts:
         m = p['mat']; uv = p['uv']
         if m['image'] is None:
-            col = p['col'] if p['col'] is not None else np.ones((len(uv), 3)); im, uv = palette(col[:, :3] * m['tint'][:3]); key = ('colours', id(p)); src = im
+            col = p['col'] if p['col'] is not None else np.ones((len(uv), 3)); im, uv = palette(col[:, :3] * m['tint'][:3]); p['flat'] = True; key = ('colours', id(p)); src = im
             p['uv'] = uv
         elif m['image'] is not None:
             thin = p['col'] is not None and p['col'].shape[1] == 4 and page == 'fade'; key = (m['image'], id(p) if thin else 0); src = images[m['image']]
@@ -95,7 +96,7 @@ def sheet(fig, page, parts, most):
         if toon:
             put(out['shade'], t['im'].convert('RGB') if m['flat'] or m['dusk'] is None else images[m['dusk']].convert('RGB'), tint if m['flat'] else m['shade']); c = tuple(int(v * 255 + .5) for v in to_srgb(m['line'])); out['line'].paste(c, (x // 4, y // 4, (x + w + 3) // 4, (y + h + 3) // 4))
         s = np.array(t['im'].size)
-        for p in t['parts']: p['uv'] = (((p['uv'] * s - [l, u]) / [gx, gy]) + [x + PAD, y + PAD]) / [W, H]; p['uv'] = p['uv'].clip(0, 1)
+        for p in t['parts']: p['uv'] = (((p['uv'] * s - [l, u]) / [gx, gy]) + [x + PAD, y + PAD]) / [W, H]; p['uv'] = p['uv'].clip(0, 1); p['spot'] = np.array([x / W, y / H, (x + w) / W, (y + h) / H])
     if mode == 'RGBA': base = _bleed(base); out['base'] = base
     return out
 
@@ -121,6 +122,7 @@ def relief(parts, light, size):
     """The folds that went with the triangles, as a normal map: the old surface seen from the new one. light: the new triangles of each part"""
     W, H = size; px = lambda p: p['uv'] * [W, H]; old = np.zeros((H, W, 3)); new = np.zeros((H, W, 7)); a = np.zeros((H, W), 'u1'); b = np.zeros((H, W), 'u1')
     for p, F in zip(parts, light):
+        if p.get('flat'): continue      # all its triangles lie on top of each other there
         fill(px(p), p['F'], np.ascontiguousarray(p['N']), old, a, False); up = p['uv'] * [1, -1] + [0, 1]; T, s = tangents(p['V'], p['N'], up, F); fill(px(p), F, np.c_[p['N'], T, s], new, b, False)
     n = new[..., :3]; n = n / np.linalg.norm(n, axis=-1, keepdims=True).clip(1e-9); t = new[..., 3:6]; o = old / np.linalg.norm(old, axis=-1, keepdims=True).clip(1e-9); c = np.cross(n, t) * np.sign(new[..., 6:]); m = np.stack([(o * t).sum(-1), (o * c).sum(-1), (o * n).sum(-1)], -1)
     bad = (a == 0) | (b == 0) | (m[..., 2] < .35); m[bad] = [0, 0, 1]; m /= np.linalg.norm(m, axis=-1, keepdims=True); return Image.fromarray(((m * .5 + .5) * 255 + .5).astype('u1'))
@@ -129,7 +131,10 @@ def relief(parts, light, size):
 def gloss(parts, size):
     """Metal in red, smoothness in alpha, as Unity's Standard shader reads them"""
     W, H = size; o = np.zeros((H, W, 2)); hit = np.zeros((H, W), 'u1')
-    for p in parts: m = p['mat']; fill(p['uv'] * [W, H], p['F'], np.tile([m['metal'], 1. - m['rough']], (len(p['V']), 1)).astype(float), o, hit, False)
+    for p in parts:
+        m = p['mat']; v = [m['metal'], 1. - m['rough']]
+        if p.get('flat'): l, u, r, b = np.round(p['spot'] * [W, H, W, H]).astype(int); o[u:b, l:r] = v; hit[u:b, l:r] = 1; continue
+        fill(p['uv'] * [W, H], p['F'], np.tile(v, (len(p['V']), 1)).astype(float), o, hit, False)
     from scipy.ndimage import distance_transform_edt
     if not hit.all(): _, (i, j) = distance_transform_edt(hit == 0, return_indices=True); o = o[i, j]
     a = np.zeros((H, W, 4)); a[..., 0] = o[..., 0]; a[..., 3] = o[..., 1]; return Image.fromarray((a * 255 + .5).astype('u1'))

@@ -92,12 +92,16 @@ def write_fbx(path, fig, groups, mats):
     bpy.ops.export_scene.fbx(filepath=path, use_selection=False, object_types={'ARMATURE', 'MESH'}, apply_scale_options='FBX_SCALE_ALL', add_leaf_bones=False, bake_anim=False, use_mesh_modifiers=False, mesh_smooth_type='OFF', use_armature_deform_only=False, path_mode='STRIP')
 
 
+# What Unity should know before our script runs. A file that comes with an id and nothing else is read with the settings of a very old Unity: pictures as cubes, materials under other names.
+NOTES = {'.png': 'TextureImporter:\n  serializedVersion: 12\n  textureShape: 1\n  textureType: 0\n', '.fbx': 'ModelImporter:\n  serializedVersion: 22200\n  materials:\n    materialImportMode: 2\n    materialName: 1\n    materialSearch: 1\n    materialLocation: 1\n'}
+
+
 def package(path, files):
     """files: [(path in the Unity project, bytes)] -> a .unitypackage"""
     with tarfile.open(path, 'w:gz', compresslevel=6) as t:
         for where, data in files:
             g = hashlib.md5(('3d-person-maker:' + where).encode()).hexdigest()
-            for n, b in (('asset', data), ('asset.meta', f'fileFormatVersion: 2\nguid: {g}\n'.encode()), ('pathname', where.encode())): i = tarfile.TarInfo(f'{g}/{n}'); i.size = len(b); i.mtime = 1767225600; t.addfile(i, io.BytesIO(b))
+            for n, b in (('asset', data), ('asset.meta', f'fileFormatVersion: 2\nguid: {g}\n{NOTES.get(os.path.splitext(where)[1], "")}'.encode()), ('pathname', where.encode())): i = tarfile.TarInfo(f'{g}/{n}'); i.size = len(b); i.mtime = 1767225600; t.addfile(i, io.BytesIO(b))
 
 
 def rank(r): return {k: next((n for n, m in zip(RANKS, LIMITS[k]) if v <= m), 'Very Poor') for k, v in r.items() if k in LIMITS}
@@ -105,7 +109,7 @@ def rank(r): return {k: next((n for n, m in zip(RANKS, LIMITS[k]) if v <= m), 'V
 
 def go(src, out, name=None, triangles=69000, most=4096):
     t0 = time.time(); name = re.sub(r'[\\/:*?"<>|\s.]+', '_', name or os.path.splitext(os.path.basename(src))[0]).strip('_') or 'person'; fig = source.read(src); anime = fig['kind'] == 'anime'; print(f"{name}: {'anime' if anime else 'realistic'}, {len(fig['bones'])} bones, {sum(len(p['F']) for p in fig['parts']):,} triangles")
-    follow = body.twist_bones(fig); turn = body.shapes(fig); chains, hits = swaying(fig); ends = [(fig['bones'][c['bone']]['at'] + c['a'], fig['bones'][c['bone']]['at'] + c['b']) for c in hits]; hb = [fig['bones'][c['bone']]['name'] for c in hits]; roots = [fig['bones'][c['root']]['name'] for c in chains]; order_bones(fig); body.names(fig); called = {b['old']: b['name'] for b in fig['bones']}
+    follow = body.twist_bones(fig); turn = body.shapes(fig); body.dim_mouth(fig); chains, hits = swaying(fig); ends = [(fig['bones'][c['bone']]['at'] + c['a'], fig['bones'][c['bone']]['at'] + c['b']) for c in hits]; hb = [fig['bones'][c['bone']]['name'] for c in hits]; roots = [fig['bones'][c['root']]['name'] for c in chains]; order_bones(fig); body.names(fig); called = {b['old']: b['name'] for b in fig['bones']}
     P = fig['parts']; low = min(p['V'][:, 1].min() for p in P)
     for p in P: p['V'][:, 1] -= low
     for b in fig['bones']: b['at'] = b['at'] - [0, low, 0]

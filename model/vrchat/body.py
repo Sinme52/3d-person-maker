@@ -43,6 +43,14 @@ def shapes(fig):
     return {k: round(float(v), 1) for k, v in turn.items()}
 
 
+def dim_mouth(fig, clear=.005, deep=.03):
+    """Games light the inside of the mouth as if the head were not there. Darken it towards the throat, in the colours themselves."""
+    P = {p['name']: p for p in fig['parts'] if p['name'] in ('mouth_lining', 'teeth_tongue') and p['col'] is not None}
+    if 'mouth_lining' not in P: return
+    lips = P['mouth_lining']['V'][:, 2].max()
+    for p in P.values(): c = p['col'].copy(); c[:, :3] *= ((1 - (lips - p['V'][:, 2] - clear) / deep).clip(0, 1) ** 2 * .84 + .16)[:, None]; p['col'] = c
+
+
 def _angle(fig, eye, morph):
     """The turn of the eye bone that moves the painted iris about as far as the shape does"""
     best = []

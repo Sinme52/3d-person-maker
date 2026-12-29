@@ -90,7 +90,7 @@ namespace ThreeDPersonMaker
         static Texture2D Picture(string path, bool data, bool normal, bool clear)
         {
             var i = AssetImporter.GetAtPath(path) as TextureImporter; if (i == null) throw new FileNotFoundException(path);
-            i.textureType = normal ? TextureImporterType.NormalMap : TextureImporterType.Default; i.sRGBTexture = !data && !normal; i.alphaIsTransparency = clear; i.mipmapEnabled = true; i.streamingMipmaps = true; i.maxTextureSize = 4096; i.wrapMode = TextureWrapMode.Clamp; i.textureCompression = TextureImporterCompression.Compressed; i.SaveAndReimport(); return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            i.textureShape = TextureImporterShape.Texture2D; i.textureType = normal ? TextureImporterType.NormalMap : TextureImporterType.Default; i.sRGBTexture = !data && !normal; i.alphaIsTransparency = clear; i.mipmapEnabled = true; i.streamingMipmaps = true; i.maxTextureSize = 4096; i.wrapMode = TextureWrapMode.Clamp; i.textureCompression = TextureImporterCompression.Compressed; i.SaveAndReimport(); return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
         }
 
         static Material Paint(Info info, Look k, string folder)
@@ -128,8 +128,8 @@ namespace ThreeDPersonMaker
         static void Import(Info info, string fbx, Dictionary<string, Material> mats)
         {
             var i = AssetImporter.GetAtPath(fbx) as ModelImporter; if (i == null) throw new FileNotFoundException(fbx);
-            i.globalScale = 1; i.isReadable = true; i.importAnimation = false; i.importCameras = false; i.importLights = false; i.importVisibility = false; i.meshCompression = ModelImporterMeshCompression.Off; i.optimizeGameObjects = false; i.importBlendShapes = true; i.importNormals = ModelImporterNormals.Import; i.importBlendShapeNormals = ModelImporterNormals.None; i.importTangents = ModelImporterTangents.CalculateMikk;
-            i.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription; foreach (var m in mats) i.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), m.Key), m.Value);
+            i.globalScale = 1; i.isReadable = true; i.importAnimation = false; i.importCameras = false; i.importLights = false; i.importVisibility = false; i.meshCompression = ModelImporterMeshCompression.Off; i.optimizeGameObjects = false; i.importBlendShapes = true; i.importNormals = ModelImporterNormals.Import; i.importBlendShapeNormals = ModelImporterNormals.Import; i.importTangents = ModelImporterTangents.CalculateMikk;
+            i.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription; i.materialLocation = ModelImporterMaterialLocation.InPrefab; i.materialName = ModelImporterMaterialName.BasedOnMaterialName; foreach (var m in mats) i.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), m.Key), m.Value);
             i.animationType = ModelImporterAnimationType.Generic; i.avatarSetup = ModelImporterAvatarSetup.NoAvatar; i.SaveAndReimport();
             var g = UnityEngine.Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(fbx)); g.name = AssetDatabase.LoadAssetAtPath<GameObject>(fbx).name;
             try

@@ -17,17 +17,18 @@ Shader "3D Person Maker/Person"
     {
         Tags { "RenderType"="TransparentCutout" "Queue"="AlphaTest" "VRCFallback"="DoubleSidedCutout" }
         Cull [_Cull]
+        AlphaToMask On      // soft edges of the hair, as far as the picture is smoothed (MSAA)
         CGPROGRAM
-        #pragma surface surf Standard fullforwardshadows addshadow
+        #pragma surface surf Standard fullforwardshadows addshadow keepalpha
         #pragma target 3.0
         sampler2D _MainTex, _BumpMap, _MetallicGlossMap;
         half4 _Color; half _BumpScale, _Metallic, _Glossiness, _Cutoff;
         struct Input { float2 uv_MainTex; float side : VFACE; };
         void surf (Input IN, inout SurfaceOutputStandard o)
         {
-            half4 c = tex2D(_MainTex, IN.uv_MainTex) * _Color; clip(c.a - _Cutoff);
+            half4 c = tex2D(_MainTex, IN.uv_MainTex) * _Color; half a = _Cutoff < 0 ? 1 : saturate((c.a - _Cutoff) / max(fwidth(c.a), .0001) + .5); clip(a - .01);
             half4 m = tex2D(_MetallicGlossMap, IN.uv_MainTex);
-            o.Albedo = c.rgb; o.Metallic = m.r * _Metallic; o.Smoothness = m.a * _Glossiness; o.Alpha = 1;
+            o.Albedo = c.rgb; o.Metallic = m.r * _Metallic; o.Smoothness = m.a * _Glossiness; o.Alpha = a;
             o.Normal = UnpackScaleNormal(tex2D(_BumpMap, IN.uv_MainTex), _BumpScale); o.Normal.z *= IN.side < 0 ? -1 : 1;
         }
         ENDCG
