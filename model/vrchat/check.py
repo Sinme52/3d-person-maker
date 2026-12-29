@@ -26,7 +26,7 @@ for o in mesh:
 # arms straight out: does the FBX bend as the figure does?
 def between(a, b):
     a, b = (np.asarray(v, float) / np.linalg.norm(v) for v in (a, b)); v = np.cross(a, b); K = np.array([[0, -v[2], v[1]], [v[2], 0, -v[0]], [-v[1], v[0], 0]]); return np.eye(3) + K + K @ K / (1 + a @ b)
-fig = source.read(src); body.twist_bones(fig); B = fig['bones']; h = {b['human']: i for i, b in enumerate(B) if b['human']}; low = min(p['V'][:, 1].min() for p in fig['parts']); G = [np.eye(3) for _ in B]; pb = arm.pose.bones; X = np.array([[1., 0, 0], [0, 0, -1], [0, 1, 0]])      # glTF -> Blender
+fig = source.read(src); body.prepare(fig); B = fig['bones']; h = {b['human']: i for i, b in enumerate(B) if b['human']}; low = min(p['V'][:, 1].min() for p in fig['parts']); G = [np.eye(3) for _ in B]; pb = arm.pose.bones; X = np.array([[1., 0, 0], [0, 0, -1], [0, 1, 0]])      # glTF -> Blender
 for s, x in (('Left', 1.), ('Right', -1.)):
     for a, b in (('UpperArm', 'LowerArm'), ('LowerArm', 'Hand'), ('Hand', 'MiddleProximal')):
         R = between(B[h[s + b]]['at'] - B[h[s + a]]['at'], [x, 0, 0]); todo = [h[s + a]]

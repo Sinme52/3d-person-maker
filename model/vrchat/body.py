@@ -1,5 +1,6 @@
 """What VRChat expects of the body: a skeleton Unity can read as a person, the 15 mouth shapes, lids and eyes that move on their own."""
 import numpy as np
+from PIL import Image
 
 MOUTHS = ('sil', 'pp', 'ff', 'th', 'dd', 'kk', 'ch', 'ss', 'nn', 'rr', 'aa', 'e', 'ih', 'oh', 'ou')
 # the mouth shapes of our figures that make each of them: the realistic heads have 22, the anime ones the five vowels
@@ -23,6 +24,63 @@ def twist_bones(fig):
     fig['bones'] = [dict(B[i], parent=None if B[i]['parent'] is None else int(new[B[i]['parent']])) for i in keep]
     for p in fig['parts']: p['J'] = new[p['J']]
     return follow
+
+
+def armpits(fig, steep=3., middle=.6):
+    """A realistic jacket gives way over a wide stretch from the ribs to the elbow. That is right for an arm that hangs or waves, but held straight out or higher it stands
+    like a bat's wing. Let the change from body to arm happen on a shorter way, below the shoulder only."""
+    B = fig['bones']; ix = {b['human']: i for i, b in enumerate(B) if b['human']}
+    if fig['kind'] != 'real' or 'LeftUpperArm' not in ix: return
+    below = lambda i: [i] + [x for k, b in enumerate(B) if b['parent'] == i for x in below(k)]; arm = np.isin(np.arange(len(B)), below(ix['LeftUpperArm']) + below(ix['RightUpperArm'])); top = B[ix['LeftUpperArm']]['at'][1]
+    for p in fig['parts']:
+        A = arm[p['J']]; a = (p['W'] * A).sum(1); m = ((top - p['V'][:, 1] - .02) / .07).clip(0, 1); m = m * m * (3 - 2 * m); k = (a > 1e-4) & (a < 1 - 1e-4) & (m > 0)
+        if not k.any(): continue
+        x, y = (a[k] / middle) ** steep, ((1 - a[k]) / (1 - middle)) ** steep; n = a[k] + (x / (x + y) - a[k]) * m[k]; W = p['W'].copy(); W[k] *= np.where(A[k], (n / a[k])[:, None], ((1 - n) / (1 - a[k]))[:, None]); p['W'] = W
+
+
+def tuck(fig):
+    """The top of the legs under an anime skirt gets slimmer, so that it does not come through the cloth at the hip when a leg is raised. It cannot be seen there."""
+    B = fig['bones']; ix = {b['human']: i for i, b in enumerate(B) if b['human']}
+    if fig['kind'] != 'anime' or not any(c['name'].startswith('skirt') for c in (fig['sway'] or {}).get('chains', [])): return
+    for p in fig['parts']:
+        if not p['mat']['name'].startswith(('tights', 'skin')) or p['name'] != 'Body': continue
+        V = p['V'].copy()
+        for s in ('Left', 'Right'):
+            a, b = B[ix[s + 'UpperLeg']]['at'], B[ix[s + 'LowerLeg']]['at']; low = a[1] - .45 * (a[1] - b[1]); t = ((V[:, 1] - low) / (a[1] - .08 - low)).clip(0, 1); t = t * t * (3 - 2 * t) * (V[:, 1] < a[1] + .12) * (V[:, 0] * a[0] >= 0)
+            axis = a + (b - a) * ((V[:, 1] - a[1]) / (b[1] - a[1]))[:, None]; V[:, [0, 2]] += ((axis - V) * (.5 * t)[:, None])[:, [0, 2]]
+        p['V'] = V
+
+
+def prepare(fig):
+    """Everything that changes how the figure bends -> what twist_bones says"""
+    follow = twist_bones(fig); armpits(fig); tuck(fig); return follow
+
+
+def _smooth(V, F):
+    """Even normals; points at the same place count as one"""
+    n = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]); at = np.unique(np.round(V, 6), axis=0, return_inverse=True)[1].ravel(); o = np.zeros((at.max() + 1, 3))
+    for k in range(3): np.add.at(o, at[F[:, k]], n)
+    o = o[at]; return o / np.linalg.norm(o, axis=1, keepdims=True).clip(1e-15)
+
+
+def lids(fig, blur=9.):
+    """A realistic upper lid is a narrow strip while the eye is open. When it closes, the picture on it is drawn out into streaks, and it keeps the light of the open eye.
+    Give the strip the even colour of the skin around it, and the normals of the closed lid."""
+    from scipy.ndimage import gaussian_filter as soft
+    from sheets import fill
+    eyes = np.array([b['at'] for b in fig['bones'] if b['human'] in ('LeftEye', 'RightEye')])
+    for p in fig['parts']:
+        d = p['morphs'].get('blink'); m = p['mat']
+        if fig['kind'] != 'real' or p['name'] != 'head' or d is None or m['image'] is None or not len(eyes): continue
+        V, F = p['V'], p['F']; area = lambda V: np.linalg.norm(np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]), axis=1); a, b = area(V), area(V + d); was, now = np.zeros(len(V)), np.zeros(len(V))
+        for k in range(3): np.add.at(was, F[:, k], a); np.add.at(now, F[:, k], b)
+        shut = _smooth(V + d, F); front = shut[:, 2] - .1; new = ((now / was.clip(1e-15) - 1.15) / .5).clip(0, 1) * (np.linalg.norm(d, axis=1) > 3e-4)      # skin that shows only when the lid is down
+        p['keep'] = new > 0      # no point fewer there: a coarser strip gets dents when it is drawn out
+        n = p['N'] + (shut - _smooth(V, F)) * (new * (front / .3).clip(0, 1))[:, None]; p['N'] = n / np.linalg.norm(n, axis=1, keepdims=True).clip(1e-9)
+        im = np.asarray(fig['images'][m['image']].convert('RGB')).astype(float); H, W = im.shape[:2]; q = np.zeros((H, W, 2)); hit = np.zeros((H, W), 'u1'); near = np.abs(V[:, None] - eyes).max(2).min(1) < .03
+        fill(p['uv'] * [W, H], F[near[F].all(1)], np.ascontiguousarray(np.c_[new * (front / .3).clip(0, 1), (front / .2).clip(0, 1)]), q, hit, False); s = W / 2048; skin = q[..., 1]; grey = im.mean(2)
+        usual = soft(grey * skin, 20 * s) / soft(skin, 20 * s).clip(1e-3); K = skin * ((grey / usual.clip(1) - .72) / .12).clip(0, 1); have = soft(K, blur * s); even = np.stack([soft(im[..., k] * K, blur * s) for k in range(3)], -1) / have.clip(1e-4)[..., None]      # no lashes in the mean
+        t = ((soft(q[..., 0], 2.5 * s) * 1.6).clip(0, 1) * (have / .02).clip(0, 1) * skin * .9)[..., None]; fig['images'][m['image']] = Image.fromarray((im * (1 - t) + even * t + .5).clip(0, 255).astype('u1'))
 
 
 def shapes(fig):

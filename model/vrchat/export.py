@@ -22,26 +22,36 @@ https://dbarchive.biosciencedbc.jp/en/bodyparts3d/download.html (modified by 3d-
 unity = lambda v: [round(float(x), 5) + 0. for x in (-v[0], v[1], v[2])]          # glTF is right-handed, Unity left-handed
 
 
-def swaying(fig):
-    """Hair, skirt and scarf: one PhysBone for all the strands that hang on the same bone. Adds the bones that hold them."""
+def swaying(fig, follow):
+    """Hair, skirt and scarf: one PhysBone for all the strands that hang on the same bone. Adds the bones that hold them.
+    The skirt hangs on the hips. Its front goes most of the way with a raised thigh, its back stays behind the shin; follow gets those shares."""
     B, S = fig['bones'], fig['sway']
     if not S or not S['chains']: return [], []
-    groups = {}
-    for c in S['chains']: groups.setdefault((re.match(r'[a-z]+', c['name']).group(), B[c['bones'][0]]['parent']), []).append(c)
+    groups = {}; chains = list(S['chains']); hips = next(i for i, b in enumerate(B) if b['human'] == 'Hips'); reach = lambda c: np.linalg.norm(B[c['bones'][-1]]['at'] - B[c['bones'][0]]['at'])
+    for c in chains:
+        k = re.match(r'[a-z]+', c['name']).group(); b = B[c['bones'][0]]; p = b['parent']; side = ''
+        if k == 'skirt' and (B[p]['human'] or '').endswith('UpperLeg'): side = 'front' if b['at'][2] > B[hips]['at'][2] else 'back'
+        groups.setdefault((k, p, side), []).append(c)
+    while sum(1 + sum(len(c['bones']) for c in C) for C in groups.values()) > 64:       # more than "Good" allows: the shortest strand of hair stays still
+        k, c = min(((k, c) for k, C in groups.items() if k[0] == 'hair' for c in C), key=lambda x: reach(x[1]), default=(None, None))
+        if k is None: break
+        groups[k].remove(c)
+        if not groups[k]: del groups[k]
     out = []
-    for (kind, p), C in groups.items():
-        B.append(dict(name=f"{kind}_{B[p]['human'] or p}", parent=p, at=B[p]['at'].copy(), human=None)); h = len(B) - 1; n = 0
+    for (kind, p, side), C in groups.items():
+        B.append(dict(name=f"{kind}_{side}{B[p]['human'] or p}", parent=hips if side else p, at=B[p]['at'].copy(), human=None)); h = len(B) - 1; n = 0
+        if side: follow.append((B[h]['name'], B[p]['name'], .75 if side == 'front' else .25))
         for c in C: B[c['bones'][0]]['parent'] = h; n += len(c['bones'])
         f = lambda k: float(np.mean([c[k] for c in C])); cloth = kind == 'skirt'
-        out.append(dict(kind=kind, root=h, count=n + 1, pull=round(min(.6, .12 + .12 * f('stiff')), 3), spring=round(.55 - .4 * f('drag'), 3), stiffness=.25 if cloth else .15, gravity=round(min(.3, .4 * f('gravity')), 3), falloff=1., immobile=.45 if cloth else .25, radius=round(f('radius'), 4), wants=sorted({k for c in C for k in c['colliders']}), colliders=[]))
+        out.append(dict(kind=kind, root=h, count=n + 1, pull=round(min(.6, .12 + .12 * f('stiff')), 3), spring=round(.55 - .4 * f('drag'), 3), stiffness=.25 if cloth else .15, gravity=round(min(.3, .4 * f('gravity')), 3), falloff=1., immobile=.45 if cloth else .25, radius=round(f('radius'), 4), wants=sorted({k for c in C for k in c['colliders']}), leg=(B[p]['human'] or '')[:-8] if side else '', colliders=[]))
     # colliders in order of use, as long as the sums stay within "Good"
-    prefer = dict(skirt=('UpperLeg', 'LowerLeg'), hair=('UpperChest', 'Neck', 'Chest', 'Head')); checks, used = 0, []
+    prefer = dict(hair=('UpperChest', 'Neck', 'Chest', 'Head')); checks, used = 0, []
     for step in range(4):
         for g in out:
-            order = prefer.get(g['kind'], prefer['hair'])
+            legs = (g['leg'], 'Right' if g['leg'] == 'Left' else 'Left'); order = [s + n for s in legs for n in ('UpperLeg', 'LowerLeg')] if g['leg'] else prefer['hair']
             for k in g['wants']:
                 name = B[S['colliders'][k]['bone']]['human'] or ''
-                if step < len(order) and name.replace('Left', '').replace('Right', '') == order[step] and checks + g['count'] <= 128 and (k in used or len(used) < 8): g['colliders'].append(k); checks += g['count']; used += [k] if k not in used else []
+                if step < len(order) and name == order[step] and checks + g['count'] <= 128 and (k in used or len(used) < 8): g['colliders'].append(k); checks += g['count']; used += [k] if k not in used else []
     for g in out: g['colliders'] = [used.index(k) for k in g['colliders']]
     return out, [S['colliders'][k] for k in used]
 
@@ -109,7 +119,7 @@ def rank(r): return {k: next((n for n, m in zip(RANKS, LIMITS[k]) if v <= m), 'V
 
 def go(src, out, name=None, triangles=69000, most=4096):
     t0 = time.time(); name = re.sub(r'[\\/:*?"<>|\s.]+', '_', name or os.path.splitext(os.path.basename(src))[0]).strip('_') or 'person'; fig = source.read(src); anime = fig['kind'] == 'anime'; print(f"{name}: {'anime' if anime else 'realistic'}, {len(fig['bones'])} bones, {sum(len(p['F']) for p in fig['parts']):,} triangles")
-    follow = body.twist_bones(fig); turn = body.shapes(fig); body.dim_mouth(fig); chains, hits = swaying(fig); ends = [(fig['bones'][c['bone']]['at'] + c['a'], fig['bones'][c['bone']]['at'] + c['b']) for c in hits]; hb = [fig['bones'][c['bone']]['name'] for c in hits]; roots = [fig['bones'][c['root']]['name'] for c in chains]; order_bones(fig); body.names(fig); called = {b['old']: b['name'] for b in fig['bones']}
+    follow = body.prepare(fig); body.lids(fig); turn = body.shapes(fig); body.dim_mouth(fig); chains, hits = swaying(fig, follow); ends = [(fig['bones'][c['bone']]['at'] + c['a'], fig['bones'][c['bone']]['at'] + c['b']) for c in hits]; hb = [fig['bones'][c['bone']]['name'] for c in hits]; roots = [fig['bones'][c['root']]['name'] for c in chains]; order_bones(fig); body.names(fig); called = {b['old']: b['name'] for b in fig['bones']}
     P = fig['parts']; low = min(p['V'][:, 1].min() for p in P)
     for p in P: p['V'][:, 1] -= low
     for b in fig['bones']: b['at'] = b['at'] - [0, low, 0]
@@ -139,7 +149,7 @@ def go(src, out, name=None, triangles=69000, most=4096):
     r = dict(triangles=sum(len(p['F']) for p in P), texture_mb=round(vram, 1), skinned_meshes=len(groups), materials=sum(len({p['slot'] for p in q}) for _, q in groups), bones=len(fig['bones']), physbones=len(chains), physbone_transforms=sum(c['count'] for c in chains), physbone_colliders=len(hits), physbone_checks=sum(c['count'] * len(c['colliders']) for c in chains)); ranks = rank(r); worst = max(ranks.values(), key=lambda x: (*RANKS, 'Very Poor').index(x))
     names = {k for _, q in groups for p in q for k in p['morphs']}
     data = dict(format=1, name=name, kind=fig['kind'], height=round(float(max(p['V'][:, 1].max() for p in P)), 4), view=unity(view), humans=[dict(bone=b['name'], human=b['human']) for b in fig['bones'] if b['human']], eyeUp=turn['up'], eyeDown=turn['down'], eyeSide=turn['side'], mouths=['vrc.v_' + m for m in body.MOUTHS] if 'vrc.v_aa' in names else [], lids=['vrc.blink', 'vrc.look_up', 'vrc.look_down'] if 'vrc.blink' in names else [], materials=mats,
-                twists=[dict(bone=called[b], follows=called[s], share=w, axis='y') for b, s, w in follow] + [dict(bone=f'skirt_{n}_{s[0]}', follows=s + 'UpperLeg', share=w, axis='all') for s in ('Left', 'Right') for n, w in (('front', .75), ('side', .35), ('back', .55)) if any(b['name'] == f'skirt_{n}_{s[0]}' for b in fig['bones'])],
+                twists=[dict(bone=called[b], follows=called[s], share=w, axis='y' if '_twist' in b else 'all') for b, s, w in follow] + [dict(bone=f'skirt_{n}_{s[0]}', follows=s + 'UpperLeg', share=w, axis='all') for s in ('Left', 'Right') for n, w in (('front', .95), ('side', .5), ('back', .45)) if any(b['name'] == f'skirt_{n}_{s[0]}' for b in fig['bones'])],
                 sways=[dict({k: c[k] for k in ('kind', 'pull', 'spring', 'stiffness', 'gravity', 'falloff', 'immobile', 'radius', 'colliders')}, root=called[n]) for c, n in zip(chains, roots)], colliders=[dict(bone=called[b], a=unity(e[0] - [0, low, 0]), b=unity(e[1] - [0, low, 0]), radius=round(c['r'], 4)) for c, e, b in zip(hits, ends, hb)], numbers=r, rank=worst)
     json.dump(data, open(os.path.join(folder, name + '.person.json'), 'w'), ensure_ascii=False, indent=1); open(os.path.join(folder, 'README.txt'), 'w').write(open(os.path.join(HERE, 'unity', 'README.txt')).read() + ('\n' + CREDIT if not anime else ''))
     files = [(f'{HOME}/{name}/{n}', open(os.path.join(folder, n), 'rb').read()) for n in sorted(os.listdir(folder)) if not n.startswith('.') and not n.endswith('.meta')]; files += [(f'{HOME}/Setup/{d}{n}', open(os.path.join(HERE, 'unity', n), 'rb').read()) for d, n in (('Editor/', 'PersonSetup.cs'), ('', 'PersonSurface.shader'), ('', 'PersonFade.shader'))]

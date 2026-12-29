@@ -29,7 +29,7 @@ def lighten(parts, limit, log=print):
         if p['col'] is not None: A.append(p['col'][:, :3]); w += [.01] * 3
         for k in KEY:
             if k in p['morphs']: A.append(p['morphs'][k]); w += [.6] * 3
-        jobs.append((p['F'].astype('u4').ravel().copy(), p['V'].astype('f4').copy(), np.ascontiguousarray(np.hstack(A).astype('f4')), (np.array(w) / size).astype('f4'), lock.astype('u1'), CARE.get(p['name'], 1.), 0 if p['name'] in THIN else 8))
+        jobs.append((p['F'].astype('u4').ravel().copy(), p['V'].astype('f4').copy(), np.ascontiguousarray(np.hstack(A).astype('f4')), (np.array(w) / size).astype('f4'), (lock | p['keep'] if 'keep' in p else lock).astype('u1'), CARE.get(p['name'], 1.), 0 if p['name'] in THIN else 8))
     def one(j, e):
         F, V, A, w, lock, care, rest = j; out = np.zeros_like(F); n = _SIMPLIFY(out.ctypes.data, F.ctypes.data, len(F), V.ctypes.data, len(V), 12, A.ctypes.data, A.shape[1] * 4, w.ctypes.data, len(w), lock.ctypes.data, 0, e / care, 4 | rest, None); return whole(out[:n].reshape(-1, 3).astype(int))      # error in metres; loose crumbs smaller than it go
     with ThreadPoolExecutor() as pool:
