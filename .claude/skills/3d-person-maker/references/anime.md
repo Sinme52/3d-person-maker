@@ -37,3 +37,5 @@ python3 A/compare.py character.json 絵.png compare.jpg --level standard --vrm �
 
 ## 5. 渡す
 `.vrm` と `compare.jpg`。回して見るページは `node A/pack_viewer.mjs 名前.vrm page.html`（`npm i --no-save three @pixiv/three-vrm esbuild` のあと）。伝えること：髪型・体型・服は近いものを選んで合わせたこと、手本と違う所（髪の房の硬さ、靴、襟の形など）。
+
+VRChatで使いたいと言われたら、続けて `vrchat.md`。

@@ -1,6 +1,6 @@
 ---
 name: 3d-person-maker
-description: 参考画像（写真・イラスト・キャラクター設定画）から3Dの人物モデルを作る。胸像、写実寄りの全身（骨・動き・口の形入りのGLB）、アニメ調の全身（VRM）の3つに対応し、顔は頭蓋骨と筋肉を土台に絵へ似せ、人が「顔エディタ」で微調節できる。「この画像を3Dの人物にして」「このキャラの全身モデルを作って」「VRMにして」「この画像の顔を3Dにして」「顔をモデリングして」「似せて作って」「顔エディタに入れて」「表情違いを作って」「筋肉質な顔にして」「頭の三面図や深度図を作って」と頼まれたら必ず使う。画像がなく「40代の男性騎士を作って」と文章だけのときや、作ったモデルの修正・書き出しにも使う。Use this skill to turn a picture or description of a person into a 3D character: editable face/bust, realistic rigged full body (GLB), or anime full body (VRM). 動物・ロボット・物の3D化、2Dイラストの生成には使わない。
+description: 参考画像（写真・イラスト・キャラクター設定画）から3Dの人物モデルを作る。胸像、写実寄りの全身（骨・動き・口の形入りのGLB）、アニメ調の全身（VRM）の3つに対応し、全身はVRChat用（FBX入りのunitypackage）にも書き出せる。顔は頭蓋骨と筋肉を土台に絵へ似せ、人が「顔エディタ」で微調節できる。「この画像を3Dの人物にして」「このキャラの全身モデルを作って」「VRMにして」「VRChatで使えるようにして」「FBXにして」「この画像の顔を3Dにして」「顔をモデリングして」「似せて作って」「顔エディタに入れて」「表情違いを作って」「筋肉質な顔にして」「頭の三面図や深度図を作って」と頼まれたら必ず使う。画像がなく「40代の男性騎士を作って」と文章だけのときや、作ったモデルの修正・書き出しにも使う。Use this skill to turn a picture or description of a person into a 3D character: editable face/bust, realistic rigged full body (GLB), or anime full body (VRM); full bodies also export to VRChat (FBX, unitypackage). 動物・ロボット・物の3D化、2Dイラストの生成には使わない。
 ---
 
 # 3D人物メーカー
@@ -12,6 +12,7 @@ description: 参考画像（写真・イラスト・キャラクター設定画�
 | 顔、胸像、表情違い、スライダーで直したい | 胸像（顔エディタ、GLB） | 下の手順1〜11 |
 | 写実寄り（写真、実写風の絵）の全身、「人物モデル」 | 骨入りの全身GLB（立つ・歩く・手を振る、口の形、視線） | 手順1〜10で胸像を作り、`references/fullbody.md` |
 | アニメ調の絵の全身、VRM | VRM 1.0 | `references/anime.md`（手順1〜11は使わない） |
+| VRChatで使う、アバターにする、FBX | Unityに入れる `.unitypackage`（中身はFBXと絵） | 上のどちらかで全身を作ってから `references/vrchat.md` |
 
 「人物モデル」「キャラを3Dに」とだけ言われたら全身と読む。写実寄りかアニメ調かは絵の描き方で決め、選んだほうを一言伝える。迷う絵（半分写実の厚塗りなど）だけ聞く。全身を頼まれていて絵に上半身しか写っていなければ、見えない服と靴は推測で決めて、決めたことを伝える。
 

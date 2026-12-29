@@ -64,3 +64,5 @@ P show WORK      # 約1分。compare.jpg（設計図と並べる）、poses.jpg�
 
 ## 7. 渡す
 `compare.jpg` と `poses.jpg` を見せ、`_web.glb` を渡す。動きは立つ・歩く・手を振る・見回す、骨は指まで入っている。ブラウザで回して見るページは `model/figure/viewer/`（リポジトリの README「回して見るページ」）。伝えること：体つきと胸から下の服は画像生成AIの推測であること、決めた身長、残った弱点。
+
+VRChatで使いたいと言われたら、続けて `vrchat.md`。

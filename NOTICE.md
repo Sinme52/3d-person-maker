@@ -18,7 +18,7 @@ The code and the instructions are under the MIT License. The items below are not
 > https://dbarchive.biosciencedbc.jp/en/bodyparts3d/download.html
 > （このプロジェクトで変形・簡略化しています / modified for this project）
 
-`face.mjs glb` などで書き出したモデルにも、頭蓋骨の歯が入ることがあります。そのモデルを配るときも、この表示を添えてください。
+`face.mjs glb` や `model/vrchat/export.py` などで書き出したモデルにも、頭蓋骨の歯が入ることがあります。そのモデルを配るときも、この表示を添えてください。
 
 ## 実行時に取得するもの
 
