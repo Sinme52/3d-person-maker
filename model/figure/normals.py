@@ -1,6 +1,6 @@
 """surface directions seen in the drawing (DAViD), in overlapping tiles"""
 import sys,numpy as np
-import os; sys.path.insert(0,os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../.claude/skills/3d-person-maker/scripts'))
+import os; sys.path[:0]=[os.path.join(os.path.dirname(os.path.abspath(__file__)),'../..',d) for d in('.claude/skills/3d-person-maker/scripts','scripts')]      # in the repository, in the packed plugin
 import views
 from PIL import Image
 from scipy.ndimage import gaussian_filter as gf
