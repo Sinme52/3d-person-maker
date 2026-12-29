@@ -128,7 +128,8 @@ namespace ThreeDPersonMaker
         static void Import(Info info, string fbx, Dictionary<string, Material> mats)
         {
             var i = AssetImporter.GetAtPath(fbx) as ModelImporter; if (i == null) throw new FileNotFoundException(fbx);
-            i.globalScale = 1; i.isReadable = true; i.importAnimation = false; i.importCameras = false; i.importLights = false; i.importVisibility = false; i.meshCompression = ModelImporterMeshCompression.Off; i.optimizeGameObjects = false; i.importBlendShapes = true; i.importNormals = ModelImporterNormals.Import; i.importBlendShapeNormals = ModelImporterNormals.Import; i.importTangents = ModelImporterTangents.CalculateMikk;
+            i.globalScale = 1; i.isReadable = true; i.importAnimation = false; i.importCameras = false; i.importLights = false; i.importVisibility = false; i.meshCompression = ModelImporterMeshCompression.Off; i.optimizeGameObjects = false; i.importBlendShapes = true; i.importNormals = ModelImporterNormals.Import; i.importBlendShapeNormals = ModelImporterNormals.None;      // Unity takes in only half of them, which leaves seams on the chin
+            i.importTangents = ModelImporterTangents.CalculateMikk;
             i.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription; i.materialLocation = ModelImporterMaterialLocation.InPrefab; i.materialName = ModelImporterMaterialName.BasedOnMaterialName; foreach (var m in mats) i.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), m.Key), m.Value);
             i.animationType = ModelImporterAnimationType.Generic; i.avatarSetup = ModelImporterAvatarSetup.NoAvatar; i.SaveAndReimport();
             var g = UnityEngine.Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(fbx)); g.name = AssetDatabase.LoadAssetAtPath<GameObject>(fbx).name;
