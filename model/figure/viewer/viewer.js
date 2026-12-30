@@ -21,6 +21,7 @@ const CAST = {
   'ゾンビ': {file: 'zombie.bin', size: 15.9e6, about: '夜行列車の車掌だったゾンビ。破れた紺の制服に古い革靴。', moves: {'立つ': 'stand', '歩く': 'walk', '手を伸ばす': 'reach', '作ったままの姿勢': ''}, views: PLACES(.1, [.3, .87], 2.1, 1.691)},
 };
 const MOUTHS = {'閉じる': '', 'あ': 'A', 'い': 'I', 'う': 'U', 'え': 'E', 'お': 'O', '話す': '*'};
+const FEELS = {'なし': '', '喜び': 'happy', '怒り': 'angry', '悲しみ': 'sad', '楽しみ': 'relaxed', '驚き': 'surprised'}; let feel = 'なし'; const felt = {};
 // where the eyes look, in degrees: + to the figure's left (the right of the screen) and up
 const GAZES = {'自然に動く': 'live', 'こちらを見る': 'you', '正面': [0, 0], '向かって左': [-28, 0], '向かって右': [28, 0], '上': [0, 18], '下': [0, -22], '閉じる': 'shut'};
 let gaze = '自然に動く', eyes, dart = [0, 0], dartAt = 0, blinkAt = 1.5; const aim = [0, 0], LIM = [32, 20, 25], rad = Math.PI / 180, V = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), SIDE = new THREE.Vector3(1, 0, 0), Q = new THREE.Quaternion();
@@ -35,6 +36,7 @@ function clip(dt) { for (const m of talkers) if ('A' in m.morphTargetDictionary)
 function step(dt) {
   t += dt; clip(dt); const say = MOUTHS[mouth], want = say === '*' ? 'AIUEOAEIOU'[Math.floor(t * 5.5) % 10] : say, pause = say === '*' && t % 3.4 > 2.7;
   for (const n of 'AIUEO') { now[n] = (now[n] || 0) + ((n === want && !pause ? .85 : 0) - (now[n] || 0)) * Math.min(1, dt * 13); for (const m of talkers) if (n in m.morphTargetDictionary) m.morphTargetInfluences[m.morphTargetDictionary[n]] = Math.max(now[n], n === 'A' ? m.userData.own || 0 : 0); }
+  for (const n of Object.values(FEELS)) if (n) { felt[n] = (felt[n] || 0) + ((FEELS[feel] === n ? 1 : 0) - (felt[n] || 0)) * Math.min(1, dt * 9); for (const m of talkers) if (n in m.morphTargetDictionary) m.morphTargetInfluences[m.morphTargetDictionary[n]] = felt[n]; }
   see(dt);
 }
 function see(dt) {      // turn the eyeballs after the clip has set the body; the lids follow, and close now and then
@@ -63,16 +65,17 @@ async function load(n) {
 async function meet(n) {      // bring one person on, send the others off
   $('wait').hidden = !!ready[n]; $('bar').value = 0; const o = ready[n] ||= await load(n); $('wait').hidden = true; who = n; for (const k in ready) ready[k].scene.visible = ready[k].bones.visible = false;
   if (action) action.stop(); action = null; ({mixer, clips, bones, talkers, eyes} = o); o.scene.visible = true; bones.visible = boned; const c = CAST[n]; MOVES = c.moves; VIEWS = c.views; $('name').textContent = n; $('about').textContent = c.about;
+  $('feels').hidden = !talkers.some(m => 'happy' in m.morphTargetDictionary);
   $('moves').querySelectorAll('button').forEach(b => b.remove()); group('moves', Object.keys(MOVES), play, k => move === k); play(MOVES[move] === undefined ? '立つ' : move); if (view) look(view); mark();
 }
 const failed = e => { $('wait').hidden = false; $('note').textContent = '読み込めませんでした。ページを開き直してください。'; $('bar').hidden = true; console.error(e); };
 try {
   const asked = decodeURIComponent(location.hash.slice(1).split('-')[0]), first = CAST[asked] ? asked : Object.keys(CAST)[0]; let busy = false; size(); await meet(first);
   group('cast', Object.keys(CAST), async n => { if (busy || n === who) return; busy = true; try { await meet(n); } catch (e) { failed(e); } busy = false; }, n => who === n);
-  group('mouths', Object.keys(MOUTHS), n => mouth = n, n => mouth === n); group('gazes', Object.keys(GAZES), n => { gaze = n; dartAt = 0; }, n => gaze === n); group('views', Object.keys(VIEWS), look, n => view === n);
+  group('mouths', Object.keys(MOUTHS), n => mouth = n, n => mouth === n); group('feels', Object.keys(FEELS), n => feel = n, n => feel === n); group('gazes', Object.keys(GAZES), n => { gaze = n; dartAt = 0; }, n => gaze === n); group('views', Object.keys(VIEWS), look, n => view === n);
   group('extra', ['骨', '回し続ける'], n => n === '骨' ? bones.visible = boned = !boned : turn = !turn, n => n === '骨' ? boned : turn);
   mark(); addEventListener('resize', size); new ResizeObserver(size).observe(box); orbit.addEventListener('start', () => { view = ''; mark(); });
   let last = performance.now(); const loop = n => { const dt = Math.min(.05, (n - last) / 1000); last = n; step(dt); orbit.autoRotate = turn && !still; orbit.autoRotateSpeed = 2.4; orbit.update(); draw(); requestAnimationFrame(loop); };
-  window.figure = {scene, cam, orbit, play, meet, look, step, draw, size, gaze: n => { gaze = n; mark(); for (let i = 0; i < 30; i++) see(.02); }, set: (m, k) => { mouth = m; mark(); for (let i = 0; i < 40; i++) step(.02); }, at: (n, s) => { move = n; mixer.stopAllAction(); action = clips[MOVES[n]] && mixer.clipAction(clips[MOVES[n]]); if (action) { action.reset().play(); clip(0); action.time = s; clip(0); } }};
+  window.figure = {feel: n => { feel = n; mark(); for (let i = 0; i < 60; i++) step(.02); }, scene, cam, orbit, play, meet, look, step, draw, size, gaze: n => { gaze = n; mark(); for (let i = 0; i < 30; i++) see(.02); }, set: (m, k) => { mouth = m; mark(); for (let i = 0; i < 40; i++) step(.02); }, at: (n, s) => { move = n; mixer.stopAllAction(); action = clips[MOVES[n]] && mixer.clipAction(clips[MOVES[n]]); if (action) { action.reset().play(); clip(0); action.time = s; clip(0); } }};
   if (!location.hash.includes('still')) requestAnimationFrame(loop);
 } catch (e) { failed(e); }

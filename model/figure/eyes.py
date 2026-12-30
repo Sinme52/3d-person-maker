@@ -112,9 +112,32 @@ if __name__=='__main__':
         q=clear(La['V'],None); lash_=q-La['V']; La['V']=q
         from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components
         _,ib=np.unique(La['V'].round(3),axis=0,return_inverse=True); ib=np.ravel(ib); t=ib[La['T']]; _,l=connected_components(coo_matrix((np.ones(2*len(t)),(np.r_[t[:,0],t[:,1]],np.r_[t[:,1],t[:,2]])),(ib.max()+1,)*2),directed=False); l=l[ib]; mz=np.bincount(l,La['V'][:,2])/np.bincount(l); mx=np.bincount(l,abs(La['V'][:,0]))/np.bincount(l); midz=np.interp(mx,gap[1][0],(gap[1][1]+gap[1][2])/2); upper=(mz>midz)[l]
-    out=dict(shade=dark_,shade_picture=(rgba*255+.5).astype('u1'),shade_moves=[(lids(SV,k)-SV)*(SU[:,1:]<.5) if k=='look_down' else back_(k) for k in NAMES_],ball=ball,picture=(pic*255+.5).astype('u1'),corner=K,corner_picture=(pt.clip(0,1)*255+.5).astype('u1'),names=NAMES_,face_fix=face_,lash_fix=lash_,face=[lids(F['V'],k,fn)-F['V'] for k in NAMES_],lashes=None if La is None else [lids(La['V'],k,None,upper)-La['V'] for k in NAMES_],centre=CC[1],r=r0,iris=RI)
+    # ---- the expressions of the bust: skin and lashes stay clear of the ball, and the shade goes with the lids
+    from scipy.spatial import cKDTree
+    FE=[k for k in (F['names'] or []) if k.islower()]; feel={k:{} for k in FE}
+    def free_of(V,D,N=None):
+        q=V+D
+        for s in (1,-1):
+            x,U,Lo=gap[s]; ax=q[:,0]*s; z=q[:,2]; k=ss(x.min()-2.5,x.min()+.5,ax)*ss(x.max()+2.5,x.max()-.5,ax)*ss(.02,.5,np.linalg.norm(D,axis=1))*(V[:,1]<over(V[:,0]*s,V[:,2],0)+1.5)*(1 if N is None else N[:,1]<-.05); y=over(ax,z,BULGE+.45); q[:,1]+=np.minimum(0,y-q[:,1])*k*(y<cy-3)
+        return q-V
+    for k in FE:
+        D=free_of(F['V'],F['targets'][F['names'].index(k)],fn); feel[k]['face']=D
+        if La is not None and k in (La['names'] or []): feel[k]['lashes']=free_of(La['V'],La['targets'][La['names'].index(k)])
+        m=np.zeros_like(SV)
+        for s in (1,-1):      # how far the edges of the lids go, along the gap
+            x,U,Lo=gap[s]; i=np.flatnonzero((SV[:,0]*s>0)); X_=SV[i,0]*s; t=(SU[i,1]-.01)/.98; f=np.flatnonzero((F['V'][:,0]*s>x.min()-4)&(F['V'][:,0]*s<x.max()+4)&(fn[:,1]<-.05)&(F['V'][:,1]<cy)&(abs(F['V'][:,2]-pupil[1])<22)); P=F['V'][f]; e=[]
+            for line,up in ((U,1),(Lo,-1)): z=np.interp(P[:,0]*s,x,line); g=f[((P[:,2]-z)*up>-.3)&((P[:,2]-z)*up<1.6)]; r=np.linspace(x.min(),x.max(),60); w=np.exp(-((r[:,None]-F['V'][g,0]*s)/1.2)**2)+1e-9; e.append(np.interp(X_,r,(w*D[g,2]).sum(1)/w.sum(1)))
+            dz=e[0]*(1-t)+e[1]*t; m[i,2]=dz; m[i,1]=over(X_,SV[i,2]+dz,0)-over(X_,SV[i,2],0)
+        feel[k]['shade']=m
+    out=dict(feel=feel,shade=dark_,shade_picture=(rgba*255+.5).astype('u1'),shade_moves=[(lids(SV,k)-SV)*(SU[:,1:]<.5) if k=='look_down' else back_(k) for k in NAMES_],ball=ball,picture=(pic*255+.5).astype('u1'),corner=K,corner_picture=(pt.clip(0,1)*255+.5).astype('u1'),names=NAMES_,face_fix=face_,lash_fix=lash_,face=[lids(F['V'],k,fn)-F['V'] for k in NAMES_],lashes=None if La is None else [lids(La['V'],k,None,upper)-La['V'] for k in NAMES_],centre=CC[1],r=r0,iris=RI)
     if 'lashes' in CFG:      # strips with a picture of fine hairs in place of the bust's hairs
         import lashes
         def edge(s_,x,z): g=got['L' if s_>0 else 'R']; gx=abs(g['x']); od=np.argsort(gx); q=np.where(g['yf']<900,g['yf'],np.nan); i=np.searchsorted(gx[od],x).clip(0,len(gx)-1); r=((g['z'][0]-z)/PX).round().astype(int).clip(0,len(g['z'])-1); y=np.array([np.nanmedian(q[max(0,b-3):b+4,od][:,max(0,a-3):a+4]) for a,b in zip(i,r)]); return np.fmin(y,over(x,z,BULGE+.4))
-        out['own_lashes']=lashes.make(gap,edge,lids,NAMES_,CFG['lashes']); out['own_lashes']['gap']=gap; Image.fromarray(out['own_lashes']['picture']).save('tex_lashes.png')
+        near_=np.flatnonzero((fn[:,1]<-.05)&(F['V'][:,1]<cy)&(abs(F['V'][:,2]-pupil[1])<26)); tree=cKDTree(F['V'][near_])
+        def moves(V,kind,N=None,upper=None):
+            if kind not in feel: return lids(V,kind,N,upper)
+            d,i=tree.query(V,6); w=1/(d+.3); return V+(feel[kind]['face'][near_][i]*(w/w.sum(1,keepdims=True))[...,None]).sum(1)
+        own_=lashes.make(gap,edge,moves,NAMES_+FE,CFG['lashes']); out['own_lashes']=own_
+        for k,d in zip(FE,own_['moves'][len(NAMES_):]): feel[k]['lashes']=d
+        own_['moves']=own_['moves'][:len(NAMES_)]; out['own_lashes']['gap']=gap; Image.fromarray(out['own_lashes']['picture']).save('tex_lashes.png')
     pickle.dump(out,open('eyes.pkl','wb')); Image.fromarray(out['picture']).save('tex_eye.png'); print('lids move at most',{k:round(float(np.linalg.norm(d,axis=1).max()),1) for k,d in zip(NAMES_,out['face'])},'mm;','no lashes' if upper is None else 'upper lashes %.2f'%upper.mean())

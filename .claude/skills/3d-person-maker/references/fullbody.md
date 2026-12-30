@@ -3,7 +3,7 @@
 胸像（SKILL.md の手順1〜10）→ 灰色の人形 → 衣装の設計図 → 寸法の読み取り → 骨入りの全身、の順に進む。体の形は Human Base Meshes（CC0、初回に自動で取得）の成人の体を、設計図の輪郭と面の向きに合わせて変形したもの。
 
 - **作れる**：成人の男女。上着（または前の閉じたシャツ）＋ズボン＋くるぶしまでの靴。身長は男性 約161〜198cm、女性 約150〜185cm（範囲を外れると `new` が止まって言う）
-- **作れない**：子ども、極端な体型、表情の動き（口の形・まばたき・視線は入る）、帽子や手に持つ物、膝より長いブーツ
+- **作れない**：子ども、極端な体型、帽子や手に持つ物、膝より長いブーツ
 - **例を写して手で直す**：ロングコートは `reference/captain`（`model/figure/make.sh`）、肩の出たドレスは `reference/pianist`（`make_gown.sh`、`person.py new --kind gown`）。寸法の自動読み取りは効かないので、時間がかかると先に伝える
 
 `P` は `python3 <取得したリポジトリ>/model/figure/person.py`、`WORK` は作業フォルダ。Python に `pip install bpy numpy scipy scikit-image pillow onnxruntime numba` が要る（bpy は Python の版が決まっている。入らなければ https://pypi.org/project/bpy/ で合う版を見る）。画像生成は全身で3枚使う（胸像の分とは別）。
@@ -13,7 +13,7 @@ SKILL.md の手順1〜10を通す。全身にするときに大事なこと：
 
 - 元の絵が全身なら、頭と肩を切り出して胸像の元の絵にする
 - 服は必ず手順10（`wear`）で絵から作る。**襟は胸像のものがそのまま全身に使われる**。`face view face.json --at bust` を 0 / 40 / 90 / 180 で見て、襟が破れていたり首の肌が突き出ていたら、首を細くして（`face set face.json neck_w=-4 m_scm=0`）`wear` をやり直す。首は襟より細くないといけない
-- 最後に `face glb face.json --speech`（口の形入り）
+- 最後に `face glb face.json --speech`（口の形と、喜び・怒り・悲しみ・楽しみ・驚きの表情入り。この5つは全身にも引き継がれる）。`face.json` は真顔にしておく。表情の値が入っていると、その上に重なる
 
 ## 2. 灰色の人形
 ```bash
@@ -54,7 +54,7 @@ P read WORK      # 数秒。marks.json と check.jpg、check_close.jpg
 ## 6. 組み立てて見る
 ```bash
 P make WORK      # 4コアで約10分。時間切れを避けるため、裏で動かして log を見る
-P show WORK      # 約1分。compare.jpg（設計図と並べる）、poses.jpg（立つ・歩く・手を振る）、head.jpg
+P show WORK      # 約1分。compare.jpg（設計図と並べる）、poses.jpg（立つ・歩く・手を振る）、head.jpg、faces.jpg（5つの表情）
 ```
 `WORK/out/<名前>_web.glb`（約30MB、渡す用）と `<名前>_full.glb` ができる。直すのは次の順。面の向きの計算は絵が変わらなければ飛ばすので、2回目からは速い。
 
@@ -65,9 +65,11 @@ P show WORK      # 約1分。compare.jpg（設計図と並べる）、poses.jpg�
 5. 頬がこけた顔で歯ぐきが頬から出る：胸像の `fat` を下げすぎている（-25 で出て、-8 で消えた例がある）。手順1で直す
 6. 額の生え際が切り絵のように見える：`char.json` の `hairfade`（髪を肌へ薄く消す幅、mm。ゾンビで使った値しか確かめていない）
 
+7. `faces.jpg` で、まぶたから眼球が出る、生え際で肌が髪を突き抜ける、口の端が裂けるものがないか。強すぎる・弱すぎる表情は、リポジトリの `editor/speech.js` の `FEELINGS` を変えて、手順1の最後の書き出しからやり直す。「no expressions in this bust」と出たら、胸像が古い書き出しなので `face glb --speech` をやり直す
+
 3回直しても残るものは、残る弱点として伝える。
 
 ## 7. 渡す
-`compare.jpg` と `poses.jpg` を見せ、`_web.glb` を渡す。動きは立つ・歩く・手を振る・見回す、骨は指まで入っている。ブラウザで回して見るページは `model/figure/viewer/`（リポジトリの README「回して見るページ」）。伝えること：体つきと胸から下の服は画像生成AIの推測であること、決めた身長、残った弱点。
+`compare.jpg`・`poses.jpg`・`faces.jpg` を見せ、`_web.glb` を渡す。動きは立つ・歩く・手を振る・見回す・表情を順に見せる（`feel`）、骨は指まで入っている。表情はモーフ `happy`・`angry`・`sad`・`relaxed`・`surprised` で、その名前を持つ面を全部同じ値にする（口の形やまばたきに重ねてよい）。ブラウザで回して見るページは `model/figure/viewer/`（リポジトリの README「回して見るページ」）。伝えること：体つきと胸から下の服は画像生成AIの推測であること、決めた身長、残った弱点。
 
 VRChatで使いたいと言われたら、続けて `vrchat.md`。

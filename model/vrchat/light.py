@@ -10,7 +10,7 @@ _SIMPLIFY.restype = _N; _SIMPLIFY.argtypes = [_P, _P, _N, _P, _N, _N, _P, _N, _P
 # how much finer than the clothes a part is kept
 CARE = dict(head=5., Face=5., eyes=4., lashes=14., Brows=4., eye_shade=2., eye_corners=2., hands=1.6, skin=1.3, hair=1.3, Hair=1.3, boots=1.2, trousers=.7, teeth_tongue=.8, mouth_lining=.5)
 THIN = ('lashes', 'hair', 'Hair', 'Brows')      # small loose pieces that must not be swept away
-KEY = ('vrc.v_aa', 'vrc.v_oh', 'vrc.v_ss', 'vrc.blink', 'vrc.look_down', 'happy', 'sad', 'surprised')
+KEY = ('vrc.v_aa', 'vrc.v_oh', 'vrc.v_ss', 'vrc.blink', 'vrc.look_down', 'happy', 'angry', 'sad', 'surprised')
 
 
 def whole(F):

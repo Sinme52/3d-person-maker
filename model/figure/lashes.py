@@ -33,7 +33,7 @@ def make(gap,edge,lids,names,cfg=None):
                 for k in range(1,nv): P.append(P[-1]+(d[k]+d[k-1])/2*(ln/(nv-1))[:,None])
                 return np.stack(P,0)
             m=np.array([s,1,1.]); G=hairs(R); base=sum(len(v) for v in out['V']); out['V'].append(G.reshape(-1,3)*m); i=(np.arange(nv-1)[:,None]*nu+np.arange(nu-1)[None]).ravel(); T=np.vstack([np.stack([i,i+1,i+nu+1],1),np.stack([i,i+nu+1,i+nu],1)]); out['T'].append((T if s>0 else T[:,::-1])+base); out['uv'].append(np.stack(np.broadcast_arrays(t[None],(r+.004+s_[:,None]*.99)/ROWS),-1).reshape(-1,2)); out['N'].append(np.tile(nz(fw*[1,1,0]+[0,0,.5])*m,(nv,1)))
-            for k in names: D=lids(R*m,k,None,np.full(nu,up))*m; mv[k].append(((hairs(D,TURN[k] if up else 0)-G).reshape(-1,3))*m)
+            for k in names: D=lids(R*m,k,None,np.full(nu,up))*m; mv[k].append(((hairs(D,TURN.get(k,0) if up else 0)-G).reshape(-1,3))*m)
     return dict(V=np.vstack(out['V']),T=np.vstack(out['T']),uv=np.vstack(out['uv']),N=np.vstack(out['N']),col=None,picture=picture(o,span),moves=[np.vstack(mv[k]) for k in names])
 def clean(img,face,gap):
     """the lashes that the drawing has on the lids go out of the face's picture: thin dark lines are filled up from beside them, a soft dark edge stays"""

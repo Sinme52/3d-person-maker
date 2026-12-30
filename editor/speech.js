@@ -33,6 +33,16 @@ export const SLIDERS = [...new Set(Object.values(SHAPES).flatMap(s => Object.key
 // what stays of the face's own expression while it speaks; the rest of these sliders belongs to the speech
 const STAYS = {x_riso: .35, x_lev: .35, x_ment: .35};
 
+// The expressions that go out with a finished model, under the names VRM uses. They lie on top of the mouth shapes and the blink there, one simply added to the other,
+// so they open the jaw and close the lids less than the types of the editor do.
+export const FEELINGS = {
+  happy: ['喜び', {x_zyg: 80, x_ooc: 28, x_riso: 22, x_lev: 14}],
+  angry: ['怒り', {x_corr: 95, x_lift: 22, x_ooc: 12, x_nas: 60, x_mass: 70, x_dao: 34, x_ment: 28, x_press: 20}],
+  sad: ['悲しみ', {x_front_in: 100, x_corr: 22, x_dao: 80, x_ment: 45, x_lid: 16}],
+  relaxed: ['楽しみ', {x_zyg: 42, x_ooc: 14, x_lid: 12, x_riso: 12, x_front_out: 14}],
+  surprised: ['驚き', {x_front_in: 95, x_front_out: 95, x_lift: 95, x_jaw: 24, x_oor: 18}],
+};
+
 // ---- Japanese
 const ROWS = {A: 'あかがさざただなはばぱまやらわぁゃゎ', I: 'いきぎしじちぢにひびぴみりぃゐ', U: 'うくぐすずつづぬふぶぷむゆるぅゅゔ', E: 'えけげせぜてでねへべぺめれぇゑ', O: 'おこごそぞとどのほぼぽもよろをぉょ'};
 export const KANA = Object.fromEntries(Object.entries(ROWS).flatMap(([v, l]) => [...l].map(k => [k, ['ばぱまびぴみぶぷむべぺめぼぽも'.includes(k) ? 'M' : 'わゎ'.includes(k) ? 'U' : null, v].filter(Boolean)])));

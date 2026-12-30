@@ -7,6 +7,8 @@ MOUTHS = ('sil', 'pp', 'ff', 'th', 'dd', 'kk', 'ch', 'ss', 'nn', 'rr', 'aa', 'e'
 REAL = dict(pp={'M': 1}, ff={'F': 1}, th={'TH': 1}, dd={'T': 1}, kk={'K': 1}, ch={'SH': 1}, ss={'S': 1}, nn={'NN': 1}, rr={'R': 1}, aa={'A': 1}, e={'E': 1}, ih={'I': 1}, oh={'O': 1}, ou={'U': 1})
 ANIME = dict(pp={'ou': .06}, ff={'ih': .22, 'aa': .05}, th={'aa': .28, 'ih': .15}, dd={'aa': .2, 'ih': .35}, kk={'aa': .38, 'ih': .2}, ch={'ou': .45, 'ih': .3}, ss={'ih': .55}, nn={'aa': .14, 'ih': .22}, rr={'ou': .3, 'ih': .3}, aa={'aa': 1}, e={'ee': 1}, ih={'ih': 1}, oh={'oh': 1}, ou={'ou': 1})
 EXPRESSIONS = ('happy', 'angry', 'sad', 'relaxed', 'surprised', 'blinkLeft', 'blinkRight')
+# what a player can put on: shape, its name in the menu, the shapes of the hand that show it (VRChat's numbers: 1 fist, 2 open hand, 3 pointing, 4 victory, 5 rock'n'roll, 6 gun, 7 thumbs up)
+FACES = (('happy', '喜び', (4, 7)), ('angry', '怒り', (1,)), ('sad', '悲しみ', (3,)), ('relaxed', '楽しみ', (5,)), ('surprised', '驚き', (2,)), ('blinkLeft', 'ウインク', (6,)))
 
 def twist_bones(fig):
     """The realistic arms bend in one long chain with extra joints for the twist. Unity wants shoulder - elbow - wrist: the extra joints of the forearm become side branches
@@ -94,11 +96,39 @@ def shapes(fig):
         if set(k for w in mix.values() for k in w) & has: o.update({'vrc.v_' + k: add(mix[k]) for k in MOUTHS[1:]})
         for n, k in (('blink', 'blink'), ('look_up', 'lookUp' if anime else 'look_up'), ('look_down', 'lookDown' if anime else 'look_down')):
             if k in has: o['vrc.' + n] = M[k] * (1 if n == 'blink' else ~ball[:, None])        # the bone turns the eye; the shape is only for the lids
-        o.update({k: M[k] for k in EXPRESSIONS if k in has}); p['morphs'] = {k: d for k, d in o.items() if np.abs(d).max() > 1e-6}
+        o.update({k: M[k] for k in EXPRESSIONS if k in has})
+        if 'blink' in has and 'blinkLeft' not in has: o['blinkLeft'] = M['blink'] * (p['V'][:, :1] > 0)
+        p['morphs'] = {k: d for k, d in o.items() if np.abs(d).max() > 1e-6}
     p = next((p for p in fig['parts'] if 'vrc.v_aa' in p['morphs']), None)
     if p:       # the closed mouth must be a shape of its own; Unity drops one that moves nothing
         d = np.zeros_like(p['V']); d[np.abs(p['morphs']['vrc.v_aa']).max(1).argmax()] = [0, 0, -5e-5]; p['morphs']['vrc.v_sil'] = d
     return {k: round(float(v), 1) for k, v in turn.items()}
+
+
+def faces(fig):
+    """The expressions of this figure, and how far each shuts the lids and opens the mouth. VRChat adds its own blink and mouth shapes on top: where an expression has already gone much of the
+    same way, lids or lips would go through each other, so the eyes or the mouth are left to the expression alone (its lids then blink only as far as is left)."""
+    out = []; P = [p for p in fig['parts'] if p['name'] in ('head', 'Face')]
+    def lid(k):
+        worst = 0.
+        for p in P:
+            if not {k, 'vrc.blink'} <= p['morphs'].keys(): continue
+            V, B, D = p['V'], p['morphs']['vrc.blink'], p['morphs'][k]
+            for on in (V[:, 0] > 0, V[:, 0] < 0):
+                fall = -B[:, 1] * on; up = np.flatnonzero(fall > .75 * fall.max()); low = np.flatnonzero(on & (fall < .2 * fall.max()) & (np.abs(V - V[up].mean(0)).max(1) < .04)); end = V + B
+                d = np.linalg.norm(end[up][:, None] - end[low][None], axis=2); i = d.argmin(1); q = d.min(1) < .0015      # the points of both lids that meet
+                if q.sum() < 4: continue
+                u, l = up[q], low[i[q]]; gap = V[u, 1] - V[l, 1]; m = gap > .5 * gap.max(); worst = max(worst, float(np.median(1 - (gap + D[u, 1] - D[l, 1])[m] / gap[m])))
+        return worst
+    def lips(k):
+        most = 0.
+        for p in P:
+            if {k, 'vrc.v_aa'} <= p['morphs'].keys(): A = p['morphs']['vrc.v_aa']; n = np.linalg.norm(A, axis=1); q = n > .7 * n.max(); most = max(most, float(np.median((p['morphs'][k][q] * A[q]).sum(1) / n[q] ** 2)))
+        return most
+    for k, label, hands in FACES:
+        if not any(k in p['morphs'] for p in P): continue
+        shut, wide = lid(k), lips(k); out.append(dict(name=k, label=label, hands=list(hands), eyes=shut > .25, mouth=wide > .45, blink=round(min(max(1 - shut, 0), 1), 2) if .25 < shut < .85 else 0.)); print(f'{k}: lids {shut:.0%} shut, mouth {wide:.0%} open' + (', its own blinking' if out[-1]['blink'] else ', no blinking' if out[-1]['eyes'] else '') + (', no lip sync' if out[-1]['mouth'] else ''))
+    return out
 
 
 def dim_mouth(fig, clear=.005, deep=.03):

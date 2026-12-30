@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>リアル寄りの全身モデル</title>
-<meta name="claude:search" content="写実寄りのオリジナル人物(女性船長、郵便飛行士、ゾンビなど)の全身3Dモデルを、ブラウザで回して見るページ。人物を切り替えて、石色の背景に立つ姿、立つ・歩く・敬礼や手を振る動き、視線とまばたき、母音の口の形、骨の表示、見る位置を切り替えられる。3Dキャラクタービューア。">
+<meta name="claude:search" content="写実寄りのオリジナル人物(女性船長、郵便飛行士、ゾンビなど)の全身3Dモデルを、ブラウザで回して見るページ。人物を切り替えて、石色の背景に立つ姿、立つ・歩く・敬礼や手を振る動き、喜怒哀楽の表情、視線とまばたき、母音の口の形、骨の表示、見る位置を切り替えられる。3Dキャラクタービューア。">
 <style>
 :root{color-scheme:light;--ground:#cdc8c0;--panel:#fff;--ink:#1a2233;--soft:#5a6172;--flag:#b8172c}
 *{box-sizing:border-box;min-width:0}html,body{height:100%}
@@ -16,6 +16,6 @@ button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#f
 </style></head><body>
 <main id="view"><div id="wait"><span id="note">読み込んでいます</span><progress id="bar" max="1" value="0"></progress></div></main>
 <aside><h1 id="name">船長</h1><p id="about"></p><p>ドラッグで回転、ホイールかピンチで拡大します。</p>
-<fieldset id="cast"><legend>人物</legend></fieldset><fieldset id="moves"><legend>動き</legend></fieldset><fieldset id="gazes"><legend>目</legend></fieldset><fieldset id="mouths"><legend>口</legend></fieldset><fieldset id="views"><legend>見る位置</legend></fieldset><fieldset id="extra"><legend>表示</legend></fieldset></aside>
+<fieldset id="cast"><legend>人物</legend></fieldset><fieldset id="moves"><legend>動き</legend></fieldset><fieldset id="feels"><legend>表情</legend></fieldset><fieldset id="gazes"><legend>目</legend></fieldset><fieldset id="mouths"><legend>口</legend></fieldset><fieldset id="views"><legend>見る位置</legend></fieldset><fieldset id="extra"><legend>表示</legend></fieldset></aside>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module" src="viewer.js"></script></body></html>

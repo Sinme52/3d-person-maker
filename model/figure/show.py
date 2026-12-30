@@ -1,4 +1,4 @@
-"""pictures of a finished figure (Blender, on the processor): show.py figure.glb design.jpg OUT [samples]  ->  compare.jpg, poses.jpg, head.jpg"""
+"""pictures of a finished figure (Blender, on the processor): show.py figure.glb design.jpg OUT [samples]  ->  compare.jpg, poses.jpg, head.jpg, faces.jpg"""
 import sys, os, math, bpy, numpy as np
 from mathutils import Vector
 from PIL import Image
@@ -28,3 +28,13 @@ arm.data.pose_position = 'POSE'; L = []
 for clip, t, y in (('stand', 0, -30), ('walk', .12, 40), ('walk', .62, 90), ('wave', .45, 0), ('salute', .45, 0), ('stand', .5, 150)):
     if pose(clip, t): L.append(shot(f'{clip}_{y}', y, mid, high, 560, 1040))
 row(L, os.path.join(out, 'poses.jpg')); pose('stand', 0); eye = c['joints']['eye'][2] / 1000; row([shot(f'head_{y}', y, eye - .04, .36, 800, 800) for y in (0, 40, -90)], os.path.join(out, 'head.jpg'))
+keys = [o.data.shape_keys.key_blocks for o in S.objects if o.type == 'MESH' and o.data.shape_keys]
+for o in S.objects:
+    if o.type == 'MESH' and o.data.shape_keys: o.data.shape_keys.animation_data_clear()      # or a clip goes on moving the face
+def shape(n, v):
+    for K in keys:
+        if n in K: K[n].value = v
+L = []
+for k in ('happy', 'angry', 'sad', 'relaxed', 'surprised'):
+    if any(k in K for K in keys): shape(k, 1); L.append([shot(f'face_{k}_{y}', y, eye - .02, .3, 560, 560) for y in (0, 40)]); shape(k, 0)
+if L: o = Image.new('RGB', (560 * len(L), 1120)); [o.paste(im, (560 * i, 560 * j)) for i, q in enumerate(L) for j, im in enumerate(q)]; o.save(os.path.join(out, 'faces.jpg'), quality=90); print(os.path.join(out, 'faces.jpg'))
