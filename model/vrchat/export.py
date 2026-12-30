@@ -53,7 +53,21 @@ def swaying(fig, follow):
                 name = B[S['colliders'][k]['bone']]['human'] or ''
                 if step < len(order) and name == order[step] and checks + g['count'] <= 128 and (k in used or len(used) < 8): g['colliders'].append(k); checks += g['count']; used += [k] if k not in used else []
     for g in out: g['colliders'] = [used.index(k) for k in g['colliders']]
-    return out, [S['colliders'][k] for k in used]
+    hits = [dict(S['colliders'][k]) for k in used]
+    for g in out:       # a strand that touches the body at rest would be pushed away from where it was drawn: there the body gets slimmer
+        inside = [i for i in range(len(B)) if _above(B, i, g['root'])]; ends = [(B[B[i]['parent']]['at'], B[i]['at']) for i in inside if B[i]['parent'] != g['root']]
+        if not ends: continue
+        P = np.vstack([p + (q - p) * t for p, q in ends for t in ((1.,) if g['kind'] == 'skirt' else np.linspace(0, 1, 9))])
+        for k in g['colliders']:
+            c = hits[k]; a, b = B[c['bone']]['at'] + c['a'], B[c['bone']]['at'] + c['b']; t = ((P - a) @ (b - a) / max((b - a) @ (b - a), 1e-9)).clip(0, 1); c['r'] = max(.5 * c['r'], min(c['r'], np.linalg.norm(P - a - t[:, None] * (b - a), axis=1).min() - g['radius'] - .001))
+    return out, hits
+
+
+def _above(B, i, root):
+    while i is not None and i >= 0:
+        i = B[i]['parent']
+        if i == root: return True
+    return False
 
 
 def order_bones(fig):
