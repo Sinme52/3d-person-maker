@@ -90,7 +90,7 @@ face ruler 絵.png --box 左,上,幅,高さ --out r.jpg
 
 - `_l`・`_r` は**絵の左・右**。`yaw` は顔が絵の右を向くと＋、`pitch` は上を向くと＋。だいたいの値でよい（自動で直る。首のかしげも自動なので、絵は回さない）
 - 各点の正確な場所は `references/landmarks.jpg` を見る。目尻は**まつげの跳ねの先ではなく白目の端**、目の上端は太いまつげの下の縁。口を閉じた絵では `lip_upper` を省く
-- 三面図では `views/front.png` と `views/left.png` に書く（`split` が `views` に並べてある。背面は要らない）。横の図で見えている側は `_r`。正面には目・口・`chin` が必須。両方に書いた点が奥行きの基準になるので、`eye_out_r` `eye_bottom_r` `mouth_r` `nose_side_r` `brow_out_r` `ear_bottom_r` `nose_tip` `nose_base` `lip_top` `lip_line` `lip_bottom` `chin_front` `chin` をなるべく両方に書く
+- 三面図では `views/front.png` と `views/left.png` に書く（`split` が `views` に並べてある。背面は要らない）。横の図で見えている側は `_r`。正面には目・口・`chin` が必須。両方に書いた点が奥行きの基準になるので、`eye_out_r` `eye_bottom_r` `mouth_r` `nose_side_r` `brow_out_r` `ear_bottom_r` `nose_tip` `nose_base` `lip_top` `lip_line` `lip_bottom` `chin_front` `chin` をなるべく両方に書く。横の `nose_side_r`（小鼻と頬の境目）は、`paint` が肌の色を拾う目印にも使う。書かないと、モデルの小鼻の位置で代用する（その旨の注意が出る）
 - 元の画像も、斜めなど別の向きなら `views` に残して点を書く
 - 笑った口などは、`start` に表情（`x_zyg` など）を入れたうえで、絵のとおりの位置を読む
 - 点：`brow_in/top/out`、`eye_in/out/top/bottom`、`nose_side`、`mouth`、`ear_top/bottom`（以上 `_l`・`_r`）、`nasion`（鼻の付け根）、`nose_tip`、`nose_base`（鼻の下）、`lip_top`、`lip_upper`（上唇の下の縁）、`lip_line`（下唇の上の縁）、`lip_bottom`、`chin_front`（あごの膨らみの中央）、`chin`（あごの下端）
@@ -221,7 +221,8 @@ FACE_PYTHON=python3 face wear face.json       # 約2分
 - 顔の形を決めたあとに行う。首の太さや肩幅を変えると付いて動くが、大きく変えたら `dummy` からやり直す
 - 描いた絵は使う前に見る。マネキンの位置と大きさが型紙と同じか、左右の肩が逆になっていないか、肩が枠からはみ出していないか。`wear` が出す「off the guide」が 4mm を超えたら描き直す
 - `face view --at bust` で 0 / 40 / -90 / 90 / 180 を見る。襟の縁、肩の板の形、前後の絵の境目を確かめる
-- 白やクリーム色の布（首巻き、シャツなど）は型紙の薄い背景と見分けがつかず、黒い斑点が出ることがある。出たら、描いた絵の背景だけを青みの灰色などに塗り替えてから `wear` をやり直す
+- 白やクリーム色の布やファスナーが型紙の薄い背景に近いときは、輪郭で見分け、背景を色のついたものに置きかえて進む（「the background is taken as …」と出る。描いた絵のファイルは変わらない）。それでも白い所に穴や黒い斑点が残るのは、布と背景のあいだに輪郭の線がまったくないとき。布の縁に細い影の線を入れて描き直す
+- 「the pictures disagree about the collar behind the neck」と出たら、首の後ろの襟の高さが、左・右・後ろの絵で食い違っている。間の高さで作るので、まず `face view --at bust --yaw 180` を見て、襟が低すぎる・ゆがむときだけ、4方向の襟の高さをそろえて描き直す
 - 襟が破れる、首の肌が襟から突き出るときは、首が襟より太い。`face set face.json neck_w=-4 m_scm=0` のように首を細くして、`wear` だけやり直す
 - 灰色と真ちゅう色は金属として光らせる。布や革・毛皮が主の服なら、布が銀色に光るのを防ぐため `"wear": {"image": …, "metal": false}` にする
 - 毛皮の襟、巻いたマフラー、たたんだフードのように首まで詰まった厚い襟なら、`"wear"` に `"collar": "thick"` も書く。書かないと薄い襟として中をくり抜くので、首の後ろに隙間や破片が出る。金属の襟、シャツの襟、立ち襟には書かない

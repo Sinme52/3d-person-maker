@@ -13,7 +13,7 @@ from scipy.ndimage import binary_propagation, binary_closing, binary_dilation, b
 from scipy.sparse import coo_matrix
 from scipy.sparse.linalg import splu
 from scipy.spatial import cKDTree
-import paint, views
+import ground, paint, views
 from paint import ss
 from hair import lab, normals, spread, look, norm
 
@@ -194,7 +194,8 @@ def collar(F, grid, vox, face, line, high=None):
     q = face[(face[:, 1] < -110) & (face[:, 1] > -136)] - [c[0], 0, c[1]]; a = np.arctan2(q[:, 0], q[:, 2]); neck = ring(np.array([np.percentile(np.hypot(q[:, 0], q[:, 2])[np.abs((a - t + np.pi) % (2 * np.pi) - np.pi) < .2], 90) for t in th]), 3) + 4; free = R[None] > neck[:, None]      # the rim stands outside the neck
     h = np.array([np.sort(top[i][free[i] & (R < neck[i] + 34)])[-3] for i in range(len(th))])
     rim = np.array([R[(top[i] > h[i] - 5) & free[i] & (R < neck[i] + 40)].max(initial=neck[i] + 2) for i in range(len(th))]); rim, h = ring(median_filter(rim, 21, mode='wrap'), 5), median_filter(h, 5, mode='wrap')
-    seen_ = line(th, rim); rough = ring(median_filter(h, 41, mode='wrap'), 4); good = np.isfinite(seen_) & (np.abs(seen_ - rough) < 24); h = np.where(good, seen_, rough if good.mean() > .5 else h); front = np.exp(-(th / .3) ** 2); h = ring(median_filter(h, 5, mode='wrap'), .8) * front + ring(median_filter(h, 11, mode='wrap'), 4) * (1 - front); h = h if high else descending(th, h); print(f'Rim of the collar: {100 * good.mean():.0f}% read from the pictures')
+    seen_, firm = line(th, rim); rough = ring(median_filter(h, 41, mode='wrap'), 4); good = np.isfinite(seen_) & (np.abs(seen_ - rough) < np.where(firm, 60, 24));      # where the collar lies close to the neck, the solid is too low, and the picture is right
+    h = np.where(good, seen_, rough if good.mean() > .5 else h); front = np.exp(-(th / .3) ** 2); h = ring(median_filter(h, 5, mode='wrap'), .8) * front + ring(median_filter(h, 11, mode='wrap'), 4) * (1 - front); h = h if high else descending(th, h); print(f'Rim of the collar: {100 * good.mean():.0f}% read from the pictures')
     out = np.stack([np.where(V[:, :, j].any(1), R[0] + 1.5 * (len(R) - 1 - V[:, ::-1, j].argmax(1)), 0) for j in range(len(Y))], 1); out = np.minimum(out, rim[:, None] + 1); out = np.where(out > 40, out, rim[:, None]); out = gf(median_filter(out, (13, 1), mode='wrap'), (4, 2), mode=('wrap', 'nearest'))
     back = np.zeros(len(th))
     if high: F, rim, h, out, back = packed(F, grid, vox, neck, rim, h, out, high)
@@ -203,12 +204,19 @@ def collar(F, grid, vox, face, line, high=None):
 
 
 def rim_line(solid, pink):
-    """height of the rim round the neck, read from the pictures: a function of the direction (radians, 0 = front) and of the distance from the axis"""
+    """height of the rim round the neck, read from the pictures: a function of the direction (radians, 0 = front) and of the distance from the axis -> (height, where nothing else can be meant)"""
     y = lambda row: ABOVE - (row + .5) * PX; first = lambda m: np.where(m.any(0), y(m.argmax(0)), np.nan); at = lambda q, u: np.interp(u, (np.arange(W) + .5) * PX - W * PX / 2, q)
-    head = {s: np.flatnonzero(pink[s].any(1)).max() for s in SIDES}; l, r_, b = (first(solid[s]) for s in ('left', 'right', 'back')); low = np.where(pink['front'].any(0), H - pink['front'][::-1].argmax(0), 0); f = np.where(low > 0, y(low + 2.), np.nan)      # in front: where the neck ends
+    l, r_, b = (first(solid[s]) for s in ('left', 'right', 'back')); low = np.where(pink['front'].any(0), H - pink['front'][::-1].argmax(0), 0); f = np.where(low > 0, y(low + 2.), np.nan)      # in front: where the neck ends
+    def bare(s):      # the dummy begins right above the topmost cloth: that edge is the rim and nothing else
+        t = solid[s].argmax(0); i = np.arange(W); return (solid[s].any(0) & np.any([pink[s][(t - k).clip(0), i] for k in (3, 6, 9)], 0)).astype(float)
+    sure = {s: bare(s) for s in ('left', 'right', 'back')}
+    # the side views and the back view all show the collar behind the neck; where they draw it at different heights, the middle is taken
+    u = np.linspace(-30, 30, 25); z = np.linspace(-72, -52, 21); q = [float(np.nanmedian(at(l, -z))), float(np.nanmedian(at(r_, z))), float(np.nanmedian(at(b, u)))]; lift = q[2] - (q[0] + q[1]) / 2; lift = lift if abs(lift) < 40 else 0.
+    if max(q) - min(q) > 14: print('Note: the pictures disagree about the collar behind the neck: its edge is %.0f mm below the eyes from the left, %.0f from the right and %.0f from behind. The clothes take a height in between; if the collar looks wrong there, draw the picture again with one height in all panels.' % tuple(-v for v in np.array(q)))
     def line(th, rho):
         x, z = rho * np.sin(th), rho * np.cos(th) - 17; side = np.where(x > 0, at(l, -z), at(r_, z)); side = np.where(np.isnan(side), at(l, -z), side); front, back = at(f, x), at(b, -x); c = np.cos(th); k = ss(.72, .86, c) * np.isfinite(front) * (np.abs(x) < 40); j = ss(.6, .8, -c) * np.isfinite(back)
-        return (side * (1 - k) + np.nan_to_num(front) * k) * (1 - j) + np.nan_to_num(back) * j
+        side, back = side + lift / 2 * ss(0, .6, -c), back - lift / 2; firm = (c < 0) & (np.where(x > 0, at(sure['left'], -z), at(sure['right'], z)) * (1 - j) + at(sure['back'], -x) * j > .5)
+        return (side * (1 - k) + np.nan_to_num(front) * k) * (1 - j) + np.nan_to_num(back) * j, firm
     return line
 
 
@@ -309,6 +317,9 @@ def main():
     A, D = panels(im), panels(Image.open(a.dummy)); worst = 0
     for s in SIDES: A[s], q = settle(A[s], D[s]); worst = max(worst, q[0]); print(f'{s}: the drawn dummy lies {q[0]:.1f} mm off the guide after scaling by {q[1]:.3f} and moving {q[2]:.1f}, {q[3]:.1f} mm')
     if worst > 4: print('Note: the dummy was drawn differently from the guide. Look at the result, and draw the picture again if the clothes sit wrong.')
+    F_ = {s: ground.figure(A[s]) for s in SIDES}
+    if max(ground.close(A[s], m) for s, (m, _) in F_.items()) > .015 or any(p.any() for _, p in F_.values()):
+        new = ground.choose(np.vstack([A[s][ground.inside(m)][::50] for s, (m, _) in F_.items()])); A = {s: ground.paint(A[s], m, new) for s, (m, _) in F_.items()}; print(f'The clothes have places in nearly the colour of the background (a white zip, white cloth): the background is taken as {new} from here on.')
     K = {s: clothes(A[s]) for s in SIDES}; C, solid, soft = {s: K[s][1] for s in SIDES}, {s: K[s][2] for s in SIDES}, {s: K[s][0] for s in SIDES}; pink = {s: dummy(A[s]) & ~solid[s] for s in SIDES}
     if min(solid[s].sum() for s in SIDES) < 20000: views.die('one of the four panels shows no clothes')
     steely = float(d['wear'].get('metal', True)); n = directions(A); arr = lambda k, i=3: np.array(k).reshape(-1, i); face, Tf, B, Bt = arr(J['face']), arr(J['tri']), arr(J['bust']['now']), arr(J['bust']['tri']); no = lambda q, v: np.where(np.isinf(q), v, q); head = {s: no(raster(face, Tf, s)[2], 999) for s in SIDES}; body = {s: no(raster(B, Bt, s, 2)[2], np.nan) - 9 for s in SIDES}; m = {s: solid[s][::2, ::2] for s in SIDES}

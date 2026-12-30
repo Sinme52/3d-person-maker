@@ -38,8 +38,10 @@ def go(out,tex=4096,q=90,small=False):
     # the eyes of eyes.py in place of the painted slip of the bust; the lids' moves come after the mouth's
     pic={'eye':eyes['picture'],'eye_corner':eyes['corner_picture'],'eye_shade':eyes['shade_picture']}; look={n:json.loads(json.dumps(c['eye']['mat'])) for n in pic}; look['eye']['pbrMetallicRoughness']['roughnessFactor']=.16; look['eye_shade']['pbrMetallicRoughness']['roughnessFactor']=1; look['eye_shade']['alphaMode']='BLEND'
     for n,k in (('eye','ball'),('eye_corner','corner'),('eye_shade','shade')): c[n]=dict(eyes[k],mat=look[n])
-    c['face_picture']['V']=c['face_picture']['V']+eyes['face_fix']; c['lashes']['V']=c['lashes']['V']+eyes['lash_fix']
-    c['face_picture']['targets']=list(c['face_picture']['targets'])+eyes['face']; c['face_picture']['names']=list(c['face_picture']['names'] or [])+eyes['names']; c['eye_shade'].update(targets=eyes['shade_moves'],names=eyes['names']); c['lashes'].update(targets=eyes['lashes'],names=eyes['names'])
+    c['face_picture']['V']=c['face_picture']['V']+eyes['face_fix']
+    if eyes['lash_fix'] is not None: c['lashes']['V']=c['lashes']['V']+eyes['lash_fix']
+    c['face_picture']['targets']=list(c['face_picture']['targets'])+eyes['face']; c['face_picture']['names']=list(c['face_picture']['names'] or [])+eyes['names']; c['eye_shade'].update(targets=eyes['shade_moves'],names=eyes['names'])
+    if eyes['lash_fix'] is not None: c['lashes'].update(targets=eyes['lashes'],names=eyes['names'])
     own=eyes.get('own_lashes')
     if own: c['lashes']=dict(own,targets=own['moves'],names=eyes['names'],mat=dict(alphaMode='BLEND',doubleSided=True,pbrMetallicRoughness=dict(metallicFactor=0,roughnessFactor=1,baseColorTexture=dict(index=0)),extensions=dict(KHR_materials_specular=dict(specularFactor=.15)))); pic['lashes']=own['picture']
     if 'gown' in CFG:      # the bare skin goes on below: the head ends where it begins
@@ -115,6 +117,7 @@ def go(out,tex=4096,q=90,small=False):
         node(g,ps)
     print('left out',left)
     for n in ('face_picture','face','lining','eye','eye_corner','mouth','eye_shade','lashes','hair_picture'):
+        if n=='lashes' and n not in c: continue      # look.lash "none"
         d=c[n]; b=json.loads(json.dumps(d['mat'])); pb=b['pbrMetallicRoughness']; b['name']=n
         if 'baseColorTexture' in pb:
             im=Image.fromarray(pic[n]) if n in pic else img(j['textures'][pb['baseColorTexture']['index']]['source']); pb['baseColorTexture']=dict(index=image(im if not small or n in('lashes','eye_shade') else im.quantize(256,method=Image.Quantize.FASTOCTREE),'PNG') if n in('hair_picture','eye_shade') or n=='lashes' else image(im.convert('RGB'),'JPEG',quality=94,subsampling=0))

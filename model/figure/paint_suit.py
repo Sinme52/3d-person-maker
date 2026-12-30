@@ -2,7 +2,11 @@
 from paint import *
 def gates(img):
     """places of the picture that may serve for a part, at half its size"""
-    l=rgb2lab(img[::2,::2]); L_,a,b=(gf(l[...,i],1.) for i in range(3)); sky=(L_>76)&(np.hypot(a,b)<7); skin=(a>11)&(L_>38)&(b>8); fleece=(L_>50)&(b>6)&~skin; khaki=(L_>42)&(b>7)&(a<9); out={}
+    l=rgb2lab(img[::2,::2]); L_,a,b=(gf(l[...,i],1.) for i in range(3)); c=[float(np.median(q[2:30,2:60])) for q in (L_,a,b)]
+    sky=(abs(L_-c[0])<9)&(np.hypot(a-c[1],b-c[2])<9) if np.hypot(*c[1:])>8 else (L_>76)&(np.hypot(a,b)<7)      # on a coloured background white shoes and zips are cloth
+    skin=(a>11)&(L_>38)&(b>8)
+    if 'tell' in CFG: far=lambda q: np.hypot(a/L_.clip(8)-q[1]/q[0],b/L_.clip(8)-q[2]/q[0]); skin&=far(CFG['tell']['skin'])<far(CFG['tell']['coat'])      # a vermilion jacket lies within those limits: whichever is nearer in colour, in light and shade alike
+    fleece=(L_>50)&(b>6)&~skin; khaki=(L_>42)&(b>7)&(a<9); out={}
     for n,bad,w in (('sky',sky,2),('skin',binary_opening(skin,iterations=5),4),('light',binary_opening(L_>47,iterations=6),4),('khaki',binary_opening((L_>40)&(a<7.5)&(b>9),iterations=3),4),('dark',L_<34,3),('black',L_<22,3)): out[n]=~binary_dilation(bad,iterations=w)
     for i,g in enumerate(q for r in CFG.get('not',{}).values() for q in r): l0,l1,a0,a1,b0,b1=g['lab']; m=(L_>l0)&(L_<l1)&(a>a0)&(a<a1)&(b>b0)&(b<b1); out['no%d'%i]=~binary_dilation(binary_opening(m,iterations=g.get('open',4)),iterations=g.get('grow',4))
     return {k:np.kron(v,np.ones((2,2),bool)) for k,v in out.items()}
@@ -42,7 +46,7 @@ def cams_suit(P):
         if name=='coat': a=ARMS(X_); w=w*((1-a) if bare else a if nm in('left','right') else 1)
         elif bare: w=w*(name=='trousers')*ss(*SIDE,X_[:,2])
         elif name=='trousers' and nm in ('left','right'): w=w*(1-ss(*SIDE,X_[:,2]))
-        if name=='coat' and nm=='front': near=(X_[:,2]>CFG['hem']+4)&(np.abs(X_[:,0])<120); l=rgb2lab(col[None])[0]; w=w*~(near&(l[:,2]>19)&(l[:,0]>30))      # the zip up there belongs to the bust
+        if name=='coat' and nm=='front': near=(X_[:,2]>CFG['hem']+4)&(np.abs(X_[:,0])<120); l=rgb2lab(col[None])[0]; w=w*~(near&(l[:,2]>max(19,CFG['tell']['coat'][2]+15 if 'tell' in CFG else 0))&(l[:,0]>30))      # the brass zip up there belongs to the bust
         w=w*ok
         up=bare and name=='trousers' and (CFG.get('inside') or 'inner' in CFG.get('not',{}))
         if (nm in ('left','right') or up) and (name.startswith(('boot','sole','heel','trousers')) or name=='coat'):      # the inner sides: the outer picture seen through

@@ -106,12 +106,15 @@ if __name__=='__main__':
         for s in (1,-1):
             x,U,Lo=gap[s]; ax=V[:,0]*s; z=V[:,2]; u=np.interp(ax,x,U); w=np.interp(ax,x,Lo); y=over(ax,z,BULGE+.4); k=ss(x.min()+4,x.min()+9,ax)*ss(x.max()+4,x.max()+1,ax)*(1-ss(1.5,5,z-u))*(1-ss(1.5,5,w-z))*(y<cy-1)*(V[:,1]<over(ax,z,0)+1.2)*(1 if N is None else N[:,1]<-.05); o[:,1]+=np.minimum(0,y-V[:,1])*k
         return o
-    NAMES_=['look_up','look_down','blink_half','blink']; fn=F['N']/1000 if abs(F['N']).max()>2 else F['N']; La=c['lashes']; q=clear(F['V'],fn); face_=q-F['V']; F['V']=q; q=clear(La['V'],None); lash_=q-La['V']; La['V']=q; print('lid skin lifted at most %.2f mm'%abs(face_).max())
-    from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components
-    _,ib=np.unique(La['V'].round(3),axis=0,return_inverse=True); ib=np.ravel(ib); t=ib[La['T']]; _,l=connected_components(coo_matrix((np.ones(2*len(t)),(np.r_[t[:,0],t[:,1]],np.r_[t[:,1],t[:,2]])),(ib.max()+1,)*2),directed=False); l=l[ib]; mz=np.bincount(l,La['V'][:,2])/np.bincount(l); mx=np.bincount(l,abs(La['V'][:,0]))/np.bincount(l); midz=np.interp(mx,gap[1][0],(gap[1][1]+gap[1][2])/2); upper=(mz>midz)[l]
-    out=dict(shade=dark_,shade_picture=(rgba*255+.5).astype('u1'),shade_moves=[(lids(SV,k)-SV)*(SU[:,1:]<.5) if k=='look_down' else back_(k) for k in NAMES_],ball=ball,picture=(pic*255+.5).astype('u1'),corner=K,corner_picture=(pt.clip(0,1)*255+.5).astype('u1'),names=NAMES_,face_fix=face_,lash_fix=lash_,face=[lids(F['V'],k,fn)-F['V'] for k in NAMES_],lashes=[lids(La['V'],k,None,upper)-La['V'] for k in NAMES_],centre=CC[1],r=r0,iris=RI)
+    NAMES_=['look_up','look_down','blink_half','blink']; fn=F['N']/1000 if abs(F['N']).max()>2 else F['N']; La=c.get('lashes'); q=clear(F['V'],fn); face_=q-F['V']; F['V']=q; print('lid skin lifted at most %.2f mm'%abs(face_).max())
+    lash_,upper=None,None
+    if La is not None:      # a bust with look.lash "none" has none
+        q=clear(La['V'],None); lash_=q-La['V']; La['V']=q
+        from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components
+        _,ib=np.unique(La['V'].round(3),axis=0,return_inverse=True); ib=np.ravel(ib); t=ib[La['T']]; _,l=connected_components(coo_matrix((np.ones(2*len(t)),(np.r_[t[:,0],t[:,1]],np.r_[t[:,1],t[:,2]])),(ib.max()+1,)*2),directed=False); l=l[ib]; mz=np.bincount(l,La['V'][:,2])/np.bincount(l); mx=np.bincount(l,abs(La['V'][:,0]))/np.bincount(l); midz=np.interp(mx,gap[1][0],(gap[1][1]+gap[1][2])/2); upper=(mz>midz)[l]
+    out=dict(shade=dark_,shade_picture=(rgba*255+.5).astype('u1'),shade_moves=[(lids(SV,k)-SV)*(SU[:,1:]<.5) if k=='look_down' else back_(k) for k in NAMES_],ball=ball,picture=(pic*255+.5).astype('u1'),corner=K,corner_picture=(pt.clip(0,1)*255+.5).astype('u1'),names=NAMES_,face_fix=face_,lash_fix=lash_,face=[lids(F['V'],k,fn)-F['V'] for k in NAMES_],lashes=None if La is None else [lids(La['V'],k,None,upper)-La['V'] for k in NAMES_],centre=CC[1],r=r0,iris=RI)
     if 'lashes' in CFG:      # strips with a picture of fine hairs in place of the bust's hairs
         import lashes
         def edge(s_,x,z): g=got['L' if s_>0 else 'R']; gx=abs(g['x']); od=np.argsort(gx); q=np.where(g['yf']<900,g['yf'],np.nan); i=np.searchsorted(gx[od],x).clip(0,len(gx)-1); r=((g['z'][0]-z)/PX).round().astype(int).clip(0,len(g['z'])-1); y=np.array([np.nanmedian(q[max(0,b-3):b+4,od][:,max(0,a-3):a+4]) for a,b in zip(i,r)]); return np.fmin(y,over(x,z,BULGE+.4))
         out['own_lashes']=lashes.make(gap,edge,lids,NAMES_,CFG['lashes']); out['own_lashes']['gap']=gap; Image.fromarray(out['own_lashes']['picture']).save('tex_lashes.png')
-    pickle.dump(out,open('eyes.pkl','wb')); Image.fromarray(out['picture']).save('tex_eye.png'); print('lids move at most',{k:round(float(np.linalg.norm(d,axis=1).max()),1) for k,d in zip(NAMES_,out['face'])},'mm; upper lashes',upper.mean().round(2))
+    pickle.dump(out,open('eyes.pkl','wb')); Image.fromarray(out['picture']).save('tex_eye.png'); print('lids move at most',{k:round(float(np.linalg.norm(d,axis=1).max()),1) for k,d in zip(NAMES_,out['face'])},'mm;','no lashes' if upper is None else 'upper lashes %.2f'%upper.mean())

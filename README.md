@@ -314,7 +314,7 @@ model/figure/make_suit.sh human_base_meshes_bundle.blend 山岳ガイド.glb ref
 
 ```bash
 python model/figure/person.py new  work --bust 胸像.glb --sex male --height 1780   # 灰色の人形（この上に設計図を描く）
-python model/figure/person.py hand work     # 設計図のずれを直し、手と横の絵の下敷きを作る
+python model/figure/person.py hand work     # 設計図のずれと靴底の高さを直し、白い服や靴が背景に溶けるなら背景を置きかえ、手と横の絵の下敷きを作る
 python model/figure/person.py read work     # 裾・袖口・襟・靴・色を絵から読む。check.jpg で確かめる
 python model/figure/person.py make work     # 全身を組み立てる（4コアで約10分）
 python model/figure/person.py show work     # 設計図との比較と、動きの絵

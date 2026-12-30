@@ -141,7 +141,10 @@ def main():
         t = np.linspace(0, 2 * np.pi, 16, endpoint=False); e = np.c_[np.cos(t), np.sin(t)]; mid = p.mean(0); pins = mid + (np.percentile((p - mid) @ e.T, 99.9, axis=0) + 22 * c['s'])[:, None] * e; shift = bend(np.r_[src, pins], np.r_[dst, pins], max(im.shape[:2])); g = p + shift(p)
         if not eyes: eyes.append(eye(im, at, c['s'], f, shift))
         q = (p / c['s']).astype(int); q -= q.min(0); Z = np.full(q.max(0) + 1, -1e9); np.maximum.at(Z, (q[:, 0], q[:, 1]), dep); face = nn @ f; seen = dep > Z[q[:, 0], q[:, 1]] - 3 - 1.5 * np.sqrt(1 / np.clip(face ** 2, .06, 1) - 1)
-        body = skin_of(im, np.round(dst[[i for i, k in enumerate(names) if k.startswith('nose_side')][-1]] + [0, 12 * c['s']]).astype(int))
+        nose = [i for i, k in enumerate(names) if k.startswith('nose_side')]      # skin is picked up beside the nose; without the mark, where the fitted model has it
+        if nose: side = dst[nose[-1]]
+        else: q = at(np.array([J['marks']['nose_side_r' if c['yaw'] < 0 else 'nose_side_l']])); side = (q + shift(q))[0]; flip or print(f"Note: {v['image']} has no nose_side mark; the place on the model is taken. Set it if the skin colour of that side is off.")
+        body = skin_of(im, np.round(side + [0, 12 * c['s']]).astype(int))
         if v.get('nohair'): im = tan(im, np.asarray(Image.open(os.path.join(root, v['image'])).convert('RGB').resize(im.shape[1::-1]), 'f4') / 255, binary_opening(body, iterations=2), c['s'])
         shot = [map_coordinates(x, [g[:, 1], g[:, 0]], order=1, mode='nearest') for x in (im[..., 0], im[..., 1], im[..., 2], gf(body.astype('f4'), 1.5))]
         return grid(np.stack(shot[:3], -1)), grid(np.clip(face, 0, 1)), ss(.5, .97, gf(grid(seen * ss(.6, 1, shot[3])), 5))
