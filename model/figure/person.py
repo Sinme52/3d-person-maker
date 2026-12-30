@@ -2,6 +2,8 @@
 
   person.py new  WORK --bust bust.glb --sex male|female [--height 1780] [--kind suit|gown] [--name x] [--blend human_base_meshes_bundle.blend]
         a grey figure of that height with the head on it: WORK/guide1.png, to paint the design on; first settings in WORK/ref/char.json
+  person.py plain WORK         no picture to be had: draws plain clothes itself, as WORK/ref/clothes.json says (plain.py) -> ref/design.jpg, side.jpg, hand.jpg; then read
+  person.py views WORK         a three-view drawing was given: brings its clothes into the pose of the figure, as WORK/ref/views.json says (lay.py) -> the same three; then read
   person.py hand WORK          after WORK/ref/design.jpg: is it in its place? lays the hand over the drawn one -> WORK/hand_guide.png, WORK/side_in.png
   person.py read WORK          reads waist, hems, cuff, collar, shoes and colours off the design -> marks.json, char.json, WORK/check.jpg
                                a value that is wrong goes under "fixed" in marks.json ({"fixed": {"cuff": 950}}); then run it again
@@ -118,6 +120,22 @@ def hand(a):
     run(a.work, 'barehand' if c.get('kind') == 'gown' else 'hand')
     run(a.work, 'handguide'); shutil.copy(os.path.join(out, 'hg.png'), os.path.join(a.work, 'hand_guide.png')); Image.open(os.path.join(a.work, 'ref', 'design.jpg')).crop((1620, 300, 2220, 1380)).resize((1200, 2160), Image.LANCZOS).save(os.path.join(a.work, 'side_in.png'))
     print(f'Paint the hand over {a.work}/hand_guide.png (2048 x 2048) -> ref/hand.jpg\nPaint {a.work}/side_in.png without the near arm (1200 x 2160) -> ref/side.jpg\nLook at {out}/a.png: the green hand has to cover the drawn one.')
+
+
+def plain(a, given=False):
+    """all three pictures without a picture generator"""
+    ref = os.path.join(a.work, 'ref'); c = load(os.path.join(ref, 'char.json'))
+    if c.get('kind') == 'gown': die('plain clothes are a jacket with trousers; a gown needs a drawn design')
+    old = os.path.join(ref, 'design_as_drawn.jpg')
+    if os.path.exists(old): os.remove(old)
+    sync(a.work); print(run(a.work, 'plain', 'base' if given else 'design', ref).strip()); print(*([run(a.work, 'lay', ref).strip()] if given else []), sep='\n', end=''); sync(a.work); settle(a.work); run(a.work, 'hand'); run(a.work, 'handguide'); run(a.work, 'plain', 'hand', ref); sync(a.work)
+    print(f'Look at {ref}/design.jpg; what is wrong goes into {ref}/{"views" if given else "clothes"}.json. Then "read".')
+
+
+def views(a):
+    """a three-view drawing that somebody gave us, brought into the pose of the figure"""
+    if not os.path.exists(os.path.join(a.work, 'ref', 'views.json')): die('ref/views.json is missing: where the three views and their joints are (see lay.py)')
+    plain(a, True)
 
 
 # ---------------------------------------------------------------- reading the design
@@ -318,5 +336,5 @@ def show(a):
 if __name__ == '__main__':
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); q = p.add_subparsers(dest='do', required=True)
     n = q.add_parser('new'); n.add_argument('work'); n.add_argument('--bust', required=True); n.add_argument('--sex', choices=('male', 'female'), required=True); n.add_argument('--height', type=float); n.add_argument('--kind', choices=('suit', 'gown'), default='suit'); n.add_argument('--name', default='figure'); n.add_argument('--blend'); n.add_argument('--again', action='store_true')
-    for s in ('hand', 'read', 'make'): q.add_parser(s).add_argument('work')
+    for s in ('plain', 'views', 'hand', 'read', 'make'): q.add_parser(s).add_argument('work')
     s = q.add_parser('show'); s.add_argument('work'); s.add_argument('--samples', type=int, default=16); a = p.parse_args(); a.work = os.path.abspath(a.work); globals()[a.do](a)

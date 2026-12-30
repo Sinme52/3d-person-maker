@@ -28,10 +28,28 @@ git clone --depth 1 https://github.com/Sinme52/3d-person-maker
 - 取得したら、`<このスキル>` を `<リポジトリ>/.claude/skills/3d-person-maker` と読み替え、手順書もそこの `references/` を読む。全身は `<リポジトリ>/model/figure` と `<リポジトリ>/model/anime` を使う。手順11の `assets/editor/` は `<リポジトリ>/editor/` にあたる（置くのは `index.html`・`speech.js`・`face.glb`・`eyes_a.png`・`eyes_b.png`・`front.jpg`・`side.jpg`）
 - 取得できないとき、フォルダに `scripts/` があれば、胸像までしか作れないと伝えて胸像を仕上げる。なければ、`github.com` への通信が要ると伝えて待つ
 
+## 画像生成の確認（開始時に必ず行う）
+途中の三面図・服・全身の設計図は、別の画像生成スキルで描く。作業を始める前に、どれが使えるかを確かめる。料金はかからない。
+```bash
+python3 <このスキル>/scripts/draw.py check      # gpt-image、nano-image の順に、入っているか・APIキーがあるか・通るかを見る
+```
+最後の行で進め方を決め、決めたほうを本人に一言伝える。
+
+| 最後の行 | 進め方 |
+|---|---|
+| `Use: gpt-image` | **gpt-image** スキルで描く |
+| `Use: nano-image` | **nano-image** スキルで描く（gpt-image が使えないとき） |
+| `Use: none` | 「画像生成スキルが使えないので、三面図（正面・左横・背面）をいただけませんか。なければこちらで進めます」と聞き、返事を待つ。すでに三面図をもらっていれば聞かない |
+
+- **描く**ときは、どちらのスキルでも `draw.py`（以下 `draw`）を使う。`check` と同じ順で選び、大きさの指定の違いも合わせる：`draw edit --image 絵.png … --prompt "…" --size 幅x高さ --out 出力.png`、絵なしで描くなら `draw generate`。使えるはずのスキルが見つからないときは、置き場所を `GPT_IMAGE_SKILL`・`NANO_IMAGE_SKILL` に書く。途中で一方が使えなくなったら `check` からやり直す
+- **三面図をもらえた**：胸像は手順2の「そろっている」へ。写実寄りの全身は `references/fullbody.md` の「三面図から作る」で、服をそのまま使える。頼むときは「腕を少し開き、腕と胴のあいだに背景が見える、無地の背景の全身」だと使いやすいと添える
+- **三面図ももらえない**（または返事を待てない自動の作業）：**自力で進める**。手元の絵だけで、下の各手順の「画像生成なし」の道を通る。写実寄りの全身も最後まで作れるが、服は上着・ズボン・靴の簡単なものになる
+- 画像生成なしで作ったものは、最後に必ず伝える：使わなかったこと、推測で決めた所（横顔、背中、奥行き、服の細部）、簡単にした所。スキルが使えるようになればやり直せることも一言
+
 以下は胸像の作り方。1つの頭（頭蓋骨＋筋肉＋皮膚）を約110本のスライダーで変形して顔を作る。髪型13種・服9種・色も選べる。
 仕事は「画像に似せたところまで仕上げて、人が続きを触れる形で渡す」こと。完璧な複製は目指さない。
 
-コマンドは `node <このスキル>/scripts/face.mjs …`（以下 `face`）と `python3 <このスキル>/scripts/views.py …`（以下 `views`）。Playwright がないときは、エラーに出る入れ方に従う。`views` には `pip install numpy scipy pillow onnxruntime scikit-image` が要る。
+コマンドは `node <このスキル>/scripts/face.mjs …`（以下 `face`）、`python3 <このスキル>/scripts/views.py …`（以下 `views`）、`python3 <このスキル>/scripts/draw.py …`（以下 `draw`）。Playwright がないときは、エラーに出る入れ方に従う。`views` には `pip install numpy scipy pillow onnxruntime scikit-image` が要る。
 
 全体の流れ：**元の画像 → 三面図（なければ作る）→ 髪を外した三面図 → 深度図 → モデル → 絵を肌に貼る → 絵から髪を作る → 人が微調節**。1枚の絵だけでは横顔や頬の奥行きが推測になるので、先に三面図と深度図をそろえてから形を作る。
 
@@ -44,7 +62,7 @@ git clone --depth 1 https://github.com/Sinme52/3d-person-maker
 - 髪型 `hair`・服 `outfit`・額飾り `circlet`：`references/hair.jpg`、`references/clothes.jpg`。同じものはないので、いちばん輪郭の近いものにする
 - 表情：真顔でなければ、近い型の値を入れる。`references/expressions.jpg` と `face info expr`
 
-**画像がなく文章だけのとき**は、手順2〜6を飛ばす（本人が絵から始めたいなら、先に画像生成スキルで正面の絵を1枚作る）。`{"name": …, "look": {…}, "values": {…}}` だけの `face.json` を書き（`face info` に出る出発点の値をもとに、文章に合わせて足す）、`face show face.json` で見て手順7へ進む。
+**画像がなく文章だけのとき**は、手順2〜6を飛ばす（本人が絵から始めたいなら、先に `draw generate` で正面の絵を1枚作る）。`{"name": …, "look": {…}, "values": {…}}` だけの `face.json` を書き（`face info` に出る出発点の値をもとに、文章に合わせて足す）、`face show face.json` で見て手順7へ進む。
 
 実在の人の写真なら、本人か、使ってよいと言われた写真かを一言添えて確認する（作業は止めなくてよい。なりすまし目的なら断る）。
 
@@ -57,17 +75,17 @@ views split 三面図.png --project face.json --boxes "左,上,幅,高さ 左,�
 ```
 頭の幅が200px前後しかない（全身の三面図など）ときは面の細部が出ない。その三面図を元の画像として、下の手順で頭だけを描き直す。
 
-**そろっていない**：型紙を参照にして、画像生成スキル（`gpt-image` か `nano-image` の edit）で描く。
+**そろっていない**：型紙を参照にして描く。
 ```bash
 face guide --out guide.png          # 子どもなどは face.json の start に型を書いて `face guide face.json`
-python3 <画像生成スキル>/scripts/gpt_image.py edit --image 元の画像.png --image guide.png \
-  --prompt "$(cat <このスキル>/references/three-view-prompt.txt)" --size 3072x1024 --name sheet
+draw edit --image 元の画像.png --image guide.png \
+  --prompt "$(cat <このスキル>/references/three-view-prompt.txt)" --size 3072x1024 --out sheet.png
 views split sheet.png --project face.json
 ```
-- 画像生成は利用者の API 料金がかかる。この工程を含む依頼なら1枚（medium）は確認なしでよい。描き直しは2回まで
+- 画像生成は利用者の API 料金がかかる。この工程を含む依頼なら1枚は確認なしでよい。描き直しは2回まで
 - 絵に合わせて文を足してよい（例：`Her scar is only on her right cheek.`）。左右の片側だけにある物は、反対側に写りやすい
 - できた絵を見て確かめる：同じ人に見えるか、横は真横で**左向き**か、口を閉じた真顔か、髪型と服が3枚で同じか、顔に濃い影がないか
-- 画像生成が使えなければ、もらった絵だけで手順3・6へ進み、手順4・5は飛ばす。奥行きは推測だと最後に伝える
+- **画像生成なし**：もらった絵だけで手順3・6へ進み、手順4・5・9は飛ばす（髪は一覧の髪型になる）。奥行きは推測だと最後に伝える
 
 三面図は元の画像からの**推測を含む**。見えていなかった横顔と背中はAIが描いたものだと伝え、三面図を本人に見せる。
 
@@ -105,15 +123,15 @@ face ruler 絵.png --box 左,上,幅,高さ --out r.jpg
 髪が額・頬・耳・あごの線を少しでも隠していたら行う（前髪、横髪、おくれ毛、ひげ、額飾りも）。髪の下の形は写っていないうえ、髪の段差につられて、見えている顔の深度まで狂うため。顔がすべて出ている絵（丸坊主、きっちり上げた髪）なら飛ばす。
 ```bash
 views sheet face.json --out sheet_hair.png       # 三面図を1枚に並べ直す
-python3 <画像生成スキル>/scripts/gpt_image.py edit --image sheet_hair.png \
-  --prompt "$(cat <このスキル>/references/no-hair-prompt.txt)" --size 3072x1024 --name nohair
+draw edit --image sheet_hair.png \
+  --prompt "$(cat <このスキル>/references/no-hair-prompt.txt)" --size 3072x1024 --out nohair.png
 views nohair nohair.png --project face.json
 ```
 - 髪以外は同じ絵のまま、というのが条件。`nohair` は目・鼻・口の位置を元の絵に重ね、大きさと位置のずれを自動で直す。直したあとの目鼻のずれ（`Left over`）が2mmを超えると警告が出るので、描き直す（2回まで）
 - できた `views/front_nohair.png`・`left_nohair.png` を見て、顔つきが変わっていないか、髪や髪の影が残っていないか、頭の大きさが自然か確かめる
 - 深度図だけがこの絵を使う。色・髪型・比較画像は、元の三面図のまま
 - 髪で隠れて手順3で書けなかった点（`ear_*`、`brow_*`、`edge_*` など）は、`*_nohair.png` から読んで足せる。座標は元の絵と同じ。ただしAIが描いた推測なので、眉は元の絵で見えているときだけにする
-- 画像生成の料金がかかる（1枚、medium）。使えなければこの手順を飛ばし、`fit` のときに `--nodepth` の結果とも見比べる
+- 画像生成の料金がかかる（1枚）。**画像生成なし**なら、この手順と手順9を飛ばし、`fit` のときに `--nodepth` の結果とも見比べる
 
 ### 5. 深度図を作る
 ```bash
@@ -194,7 +212,7 @@ FACE_PYTHON=python3 face paint face.json      # 約1分
 ```bash
 FACE_PYTHON=python3 face hair face.json      # 1〜3分。初回は髪つきの深度図も作る
 ```
-髪のある三面図と髪を外した三面図の差から髪だけを切り抜き、髪つきの深度図で立体にして、絵の色を貼る（`hair.glb`）。後れ毛は1本ずつ線で作る。編み込みや分け目など、一覧の髪型にない形も絵に近くなる。手順4の「髪を外した絵」が3方向とも要る。画像生成は使わない。Python には scikit-image も要る。
+髪のある三面図と髪を外した三面図の差から髪だけを切り抜き、髪つきの深度図で立体にして、絵の色を貼る（`hair.glb`）。後れ毛は1本ずつ線で作る。編み込みや分け目など、一覧の髪型にない形も絵に近くなる。手順4の「髪を外した絵」が3方向とも要る（なければ飛ばし、一覧の髪型のままにする）。この手順では画像生成を使わない。Python には scikit-image も要る。
 
 - 顔の形を決め、`paint` したあとに行う。形を大きく変えたらもう一度 `hair` する（変えなくても皮膚に付いて動く）
 - `compare.jpg` のほか `face view --yaw 40` / `-40` / `180` で、こめかみと耳のまわりに肌色の筋や髪の破片がないか見る。目立てば、髪を外した絵が元の絵とずれていないかを先に疑う
@@ -211,13 +229,19 @@ FACE_PYTHON=python3 face hair face.json      # 1〜3分。初回は髪つきの�
 一覧の服では足りないとき（鎧、マント、飾りのある襟など）に行う。画像生成を1枚使う。
 ```bash
 face dummy face.json                          # この顔のマネキンを4方向から描いた型紙 dummy.png
-python3 <gpt-image>/scripts/gpt_image.py edit --image dummy.png --image <三面図> --image <元の絵> \
-  --size 2496x1664 --prompt "<references/wear-prompt.txt の < > を絵に合わせて埋めた文>"
-# できた絵を views/wear.png に置き、face.json に "wear": {"image": "views/wear.png"} と書く
+draw edit --image dummy.png --image <三面図> --image <元の絵> \
+  --size 2496x1664 --prompt "<references/wear-prompt.txt の < > を絵に合わせて埋めた文>" --out views/wear.png
+# face.json に "wear": {"image": "views/wear.png"} と書く
 FACE_PYTHON=python3 face wear face.json       # 約2分
 ```
 型紙に重ねて描かせるので、カメラ合わせは要らない。首と頭のマゼンタを目印に服だけを切り抜き、4方向の深度から1つの立体にして、絵の色を貼る（`wear.glb`、`look.wear`）。襟の縁は絵の輪郭から高さを読んで作り直す。
 
+- **画像生成なし**：一覧の服の色を絵に合わせておけば、胸像だけならこの手順は飛ばしてよい。写実寄りの全身には絵から作った服が要るので、一覧の服を型紙の形に描き出してから `wear` する。形は一覧の服のまま、色は `cloth` と `trim`：
+  ```bash
+  face set face.json outfit=coat cloth=#e2491f trim=#e9e4da
+  face dummy face.json --clothes                # views/wear.png を描き、face.json の "wear" も書く
+  FACE_PYTHON=python3 face wear face.json
+  ```
 - 顔の形を決めたあとに行う。首の太さや肩幅を変えると付いて動くが、大きく変えたら `dummy` からやり直す
 - 描いた絵は使う前に見る。マネキンの位置と大きさが型紙と同じか、左右の肩が逆になっていないか、肩が枠からはみ出していないか。`wear` が出す「off the guide」が 4mm を超えたら描き直す
 - `face view --at bust` で 0 / 40 / -90 / 90 / 180 を見る。襟の縁、肩の板の形、前後の絵の境目を確かめる
