@@ -70,6 +70,25 @@ def _above(B, i, root):
     return False
 
 
+def hold_hem(fig):
+    """A skirt worn under a loose top: what the top covers stays on the hips, or a raised leg would push the waist of the skirt out through the hem of the top.
+    Below that hem the skirt takes up its own movement again bit by bit; over a longer way the thigh would show through the cloth."""
+    from scipy.spatial import cKDTree
+    B, P = fig['bones'], fig['parts']; sway = np.array([bool(re.match(r'skirt(\d|_\w*UpperLeg)', b['name'])) for b in B]); trunk = np.isin([b['human'] or '' for b in B], ('Hips', 'Spine', 'Chest')); hips = next(i for i, b in enumerate(B) if b['human'] == 'Hips'); c = B[hips]['at']
+    share = lambda p, k: (p['W'] * k[p['J']]).sum(1) / np.maximum(p['W'].sum(1), 1e-9); skirts = [p for p in P if (share(p, sway) > .2).any()]
+    if not skirts: return
+    V, W = np.vstack([p['V'] for p in skirts]), np.concatenate([share(p, sway) for p in skirts]); tree = cKDTree(V); r = lambda v: np.linalg.norm((v - c)[:, [0, 2]], axis=1); hem = []
+    for p in P:
+        if any(p is q for q in skirts): continue
+        t, i = tree.query(p['V']); k = (t < .035) & (r(p['V']) > r(V[i]) + .0005) & (share(p, trunk) > .5)
+        if (k & (W[i] > .2)).sum() > 20: hem.append(p['V'][k][:, 1].min())
+    if not hem: return
+    for p in skirts:
+        m = ((min(hem) - p['V'][:, 1]) / (.12 * c[1])).clip(0, 1); D = np.zeros((len(m), len(B))); np.add.at(D, (np.arange(len(m))[:, None], p['J']), p['W']); s = (D * sway).sum(1) * (1 - m); D[:, sway] *= m[:, None]; D[:, hips] += s
+        J = np.argsort(-D, 1, kind='stable')[:, :4]; w = np.take_along_axis(D, J, 1); p['J'], p['W'] = J, w / w.sum(1, keepdims=True)
+    print(f'skirt held on the hips down to {min(hem):.3f} m, where the top ends')
+
+
 def order_bones(fig):
     """parents before children again, after bones were added or moved"""
     B = fig['bones']; o = []
@@ -137,6 +156,7 @@ def go(src, out, name=None, triangles=69000, most=4096):
     P = fig['parts']; low = min(p['V'][:, 1].min() for p in P)
     for p in P: p['V'][:, 1] -= low
     for b in fig['bones']: b['at'] = b['at'] - [0, low, 0]
+    if anime: hold_hem(fig)
     # one sheet of pictures per material
     mats, images = [], {}; pages = [g for g in ('solid', 'cut', 'fade', 'toon') if any(p['mat']['page'] == g for p in P)]; made = {}
     for g in pages: made[g] = sheets.sheet(fig, g, [p for p in P if p['mat']['page'] == g], most if g in ('solid', 'toon') else min(most, 2048)); print(f"sheet {g}: {made[g]['base'].size}, pictures at {made[g]['scale']:.2f} of the size they need")
