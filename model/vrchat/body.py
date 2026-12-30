@@ -136,8 +136,7 @@ def dim_mouth(fig, clear=.005, deep=.024):
     P = {p['name']: p for p in fig['parts'] if p['name'] in ('mouth_lining', 'teeth_tongue') and p['col'] is not None}
     if 'mouth_lining' not in P: return
     lips = P['mouth_lining']['V'][:, 2].max()
-    for p in P.values(): c = p['col'].copy(); c[:, :3] *= ((1 - (lips - p['V'][:, 2] - clear) / deep).clip(0, 1) ** 2 * .94 + .06)[:, None]; p['col'] = c
-    P['mouth_lining']['mat'] = dict(P['mouth_lining']['mat'], rough=1.)      # nor does the sky shine in there
+    for p in P.values(): c = p['col'].copy(); c[:, :3] *= ((1 - (lips - p['V'][:, 2] - clear) / deep).clip(0, 1) ** 2 * .94 + .06)[:, None]; p['col'] = c; p['mat'] = dict(p['mat'], inside=True)      # sheets.gloss keeps the sky from shining in there
 
 
 def _angle(fig, eye, morph):

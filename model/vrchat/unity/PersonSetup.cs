@@ -119,7 +119,7 @@ namespace ThreeDPersonMaker
             else if (k.page == "solid" || k.page == "cut")
             {
                 m.SetTexture("_BumpMap", pic(k.relief, true, true, false)); Set(m, "_Cutoff", k.page == "cut" ? k.cutoff : -.01f);
-                if (string.IsNullOrEmpty(k.gloss)) { m.SetTexture("_MetallicGlossMap", null); Set(m, "_Metallic", 0); Set(m, "_Glossiness", 1 - k.rough); } else { m.SetTexture("_MetallicGlossMap", pic(k.gloss, true, false, false)); Set(m, "_Metallic", 1); Set(m, "_Glossiness", 1); }
+                if (string.IsNullOrEmpty(k.gloss)) { m.SetTexture("_MetallicGlossMap", null); Set(m, "_Metallic", 0); Set(m, "_Glossiness", 1 - k.rough); } else { m.SetTexture("_MetallicGlossMap", pic(k.gloss, true, false, false)); Set(m, "_Metallic", 1); Set(m, "_Glossiness", 1); Set(m, "_Shut", 1); }
                 m.renderQueue = k.page == "cut" ? 2450 : 2000;
             }
             EditorUtility.SetDirty(m); return m;

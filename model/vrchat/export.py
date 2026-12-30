@@ -164,7 +164,7 @@ def go(src, out, name=None, triangles=69000, most=4096):
     for g in pages:
         q = [p for p in P if p['mat']['page'] == g]; W, H = made[g]['base'].size
         if g in ('solid', 'cut'): half = (max(W // 2, 256), max(H // 2, 256)); made[g]['relief'] = sheets.relief(q, [F for p, F in zip(P, new) if p['mat']['page'] == g], half)
-        if g == 'solid': made[g]['gloss'] = sheets.gloss(q, (max(W // 4, 128), max(H // 4, 128)))
+        if g == 'solid': made[g]['gloss'] = sheets.gloss(q, (max(W // 4, 128), max(H // 4, 128)), made[g]['base'])
     for p, F in zip(P, new):      # drop the points nobody uses any more
         k = np.unique(F); at = np.zeros(len(p['V']), int); at[k] = np.arange(len(k)); p.update(F=at[F], **{n: p[n][k] for n in ('V', 'N', 'uv', 'J', 'W')}, morphs={n: d[k] for n, d in p['morphs'].items()})
     P = [p for p in P if len(p['F'])]

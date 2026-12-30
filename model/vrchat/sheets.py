@@ -145,13 +145,13 @@ def relief(parts, light, size):
     bad = (a == 0) | (b == 0) | (binary_dilation(twice > 0, iterations=2)) | (m[..., 2] < .35); m[bad] = [0, 0, 1]; m /= np.linalg.norm(m, axis=-1, keepdims=True); return Image.fromarray(((m * .5 + .5) * 255 + .5).astype('u1'))
 
 
-def gloss(parts, size):
-    """Metal in red, smoothness in alpha, as Unity's Standard shader reads them"""
-    W, H = size; o = np.zeros((H, W, 2)); hit = np.zeros((H, W), 'u1')
+def gloss(parts, size, base):
+    """Metal in red, smoothness in alpha, as Unity's Standard shader reads them. Green: how far the light of the sky is kept out (our shader only). It is nought but inside the mouth, where dark means deep; without it the wet tongue mirrors the sky and turns blue."""
+    W, H = size; o = np.zeros((H, W, 2)); hit = np.zeros((H, W), 'u1'); shut = np.zeros((H, W))
     for p in parts:
         m = p['mat']; v = [m['metal'], 1. - m['rough']]
-        if p.get('flat'): l, u, r, b = np.round(p['spot'] * [W, H, W, H]).astype(int); o[u:b, l:r] = v; hit[u:b, l:r] = 1; continue
+        if p.get('flat'): l, u, r, b = np.round(p['spot'] * [W, H, W, H]).astype(int); o[u:b, l:r] = v; hit[u:b, l:r] = 1; shut[u:b, l:r] = (1 - (to_linear(np.asarray(base.convert('RGB').resize((W, H), Image.BOX))[u:b, l:r] / 255.).mean(2) - .03) / .3).clip(0, .95) if m.get('inside') else 0; continue
         fill(p['uv'] * [W, H], p['F'], np.tile(v, (len(p['V']), 1)).astype(float), o, hit, False)
     from scipy.ndimage import distance_transform_edt
     if not hit.all(): _, (i, j) = distance_transform_edt(hit == 0, return_indices=True); o = o[i, j]
-    a = np.zeros((H, W, 4)); a[..., 0] = o[..., 0]; a[..., 3] = o[..., 1]; return Image.fromarray((a * 255 + .5).astype('u1'))
+    a = np.zeros((H, W, 4)); a[..., 0] = o[..., 0]; a[..., 1] = shut; a[..., 3] = o[..., 1]; return Image.fromarray((a * 255 + .5).astype('u1'))
