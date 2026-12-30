@@ -38,10 +38,17 @@ for l_ in el:
         cur=n0+r*m+i; CT=np.vstack([CT,np.stack([prev[jn],prev[i],cur[i]],1),np.stack([prev[jn],cur[i],cur[jn]],1)]); e_=np.array([eu.get((l_[a],l_[b]),((0,0),(0,0))) for a,b in zip(i,jn)]); CU=np.concatenate([CU,np.stack([e_[:,1],e_[:,0],e_[:,0]],1),np.stack([e_[:,1],e_[:,0],e_[:,1]],1)]); prev=cur
 put('collar','bustwear',CV,CT,'neck',uv=np.stack([CU[...,0],1-CU[...,1]],-1),set='bust')
 # ---- the leather under it: it follows the bust's leather near the collar, and lies below the collar
-tr=cKDTree(V); pn=vnorm(P,T0); near=np.flatnonzero((P[:,2]>CFG['hem']-30)&(abs(P[:,0])<C['half']+45)); d,q=tr.query(P[near],32); ok=np.einsum('ijk,ik->ij',WN[q],pn[near])>.3; d=np.where(ok,d,1e3); b=q[np.arange(len(near)),d.argmin(1)]; g_=d.min(1)<45; near,b=near[g_],b[g_]
-under=ss(-3,9,f[b])*C.get('under',7.)/7; low=ss(CFG['hem']+4,CFG['hem']+14,V[b][:,2]); side=ss(-48,-14,f[b]); D=np.zeros_like(P); al=((V[b]-P[near])*WN[b]).sum(1); D[near]=WN[b]*((al-1.-7.*under)*low*side)[:,None]
-for _ in range(10): D=.4*D+.6*(Ad@D)
-P=P+D
+on=np.arange(len(V))
+if 'ring' in C: q=V[:,:2]-[0,C['middle']]; on=np.flatnonzero((WN[:,:2]*q).sum(1)>-.2*np.hypot(*q.T))      # not the inside of a standing collar, which is nearer to the neck
+tr=cKDTree(V[on])
+for _ in range(4 if 'ring' in C else 1):      # the neck of the body may be far inside a wide collar: smoothing keeps back part of the way, so it goes again from where it got to
+    pn=vnorm(P,T0); near=np.flatnonzero((P[:,2]>CFG['hem']-30)&(abs(P[:,0])<C['half']+45)); d,q=tr.query(P[near],32); q=on[q]; ok=np.einsum('ijk,ik->ij',WN[q],pn[near])>.3; d=np.where(ok,d,1e3); b=q[np.arange(len(near)),d.argmin(1)]; g_=d.min(1)<45; near,b=near[g_],b[g_]
+    under=ss(-3,9,f[b])*C.get('under',7.)/7; low=ss(CFG['hem']+4,CFG['hem']+14,V[b][:,2]); side=ss(-48,-14,f[b]); D=np.zeros_like(P); al=((V[b]-P[near])*WN[b]).sum(1); D[near]=WN[b]*((al-1.-7.*under)*low*side)[:,None]
+    for _ in range(10): D=.4*D+.6*(Ad@D)
+    P=P+D
+if 'ring' in C:      # just under the edge of the collar the cloth lies against it: behind, the crook between neck and back would leave a slit there
+    cyl=lambda V: (lambda x,y: (np.hypot(x,y),np.stack([np.arctan2(x,-y)*55,V[:,2]],1)))(V[:,0],V[:,1]-C['middle']); r_,a_=cyl(V[on]); k_=(abs(f[on])<45)&(r_<140); k=np.flatnonzero((edge(P)>-24)&(edge(P)<40)&(np.hypot(P[:,0],P[:,1]-C['middle'])<135)); r0,a0=cyl(P[k]); d,q=cKDTree(a_[k_]).query(a0,60); R=np.where(d<np.maximum(4.,d[:,:1]+1),r_[k_][q],0); w_=np.where(R>R.max(1)[:,None]-9,np.exp(-(d/1.8)**2),0)+1e-9*(R>=R.max(1)[:,None]); aim=(R*w_).sum(1)/w_.sum(1)-1.-C.get('under',7.)*ss(-3,9,edge(P[k]))
+    w_=np.zeros(len(P)); w_[k]=ss(-24,-10,edge(P[k]))*(d[:,0]<6)*ss(95,125,np.degrees(abs(a0[:,0]/55))); R_=np.zeros(len(P)); R_[k]=(aim/r0.clip(5)-1)*w_[k]; P=P+np.c_[P[:,0]*R_,(P[:,1]-C['middle'])*R_,0*R_]
 # ---- worn-out edges: "tatter" in char.json is how deep the jacket's and the trousers' edges are frayed (mm)
 TA=CFG.get('tatter',[0,0]); rg=np.random.default_rng(5); WV=[(p,rg.uniform(0,6.3,2),w) for p,w in ((7.3,.25),(11.9,.35),(19.,.4),(43.,.45))]
 def frayed(P,centre,amp):

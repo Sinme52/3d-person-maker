@@ -6,7 +6,7 @@ here=$(cd "$(dirname "$0")" && pwd); blend=$(realpath "$1"); bust=$(realpath "$2
 mkdir -p "$out/img"; cp "$ref"/*.jpg "$out/img/"; cp "$ref/char.json" "$out/"; cp "$bust" "$out/bust.glb"; cd "$out"
 run() { local log=log_$1_$(basename "${2:-all}").txt; echo "== $*"; "$PY" "$here/$1.py" "${@:2}" > "$log" 2>&1 || { tail -20 "$log"; exit 1; }; }
 run body "$blend"; run guide; run bare
-run masks & a=$!; run hand & b=$!; wait $a; wait $b
+run masks far & a=$!; run hand & b=$!; wait $a; wait $b
 normals() { local now; now=$(cat "$1" "$here/normals.py" | sha256sum); [ -f "$2" ] && [ "$now" = "$(cat "$2.sum" 2>/dev/null)" ] && return 0; run normals "$1" "$2" fine; echo "$now" > "$2.sum"; }      # the slowest step (4 minutes): again only for another picture
 normals img/design.jpg nrm.npz & a=$!; normals img/bare.jpg nrmb.npz & b=$!; wait $a; wait $b
 run handguide; run suit; run boot2; run parts_suit; run unwrap; run fit_suit
