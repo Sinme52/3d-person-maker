@@ -2,7 +2,7 @@
 # Pack everything into a plugin for Claude: ./pack_plugin.sh OUTDIR [version]  ->  OUTDIR/3d-person-maker-plugin.zip
 # Only files that are committed go in. The whole skill lies in one folder, so nothing has to be fetched later.
 set -euo pipefail
-cd "$(dirname "$0")/.."; mkdir -p "$1"; dest=$(realpath "$1"); zip="$dest/3d-person-maker-plugin.zip"; version=${2:-1.1.1}
+cd "$(dirname "$0")/.."; mkdir -p "$1"; dest=$(realpath "$1"); zip="$dest/3d-person-maker-plugin.zip"; version=${2:-1.1.2}
 [ ! -e "$zip" ] || { echo "$zip exists already"; exit 1; }
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT; mkdir "$tmp/src"; git archive HEAD | tar x -C "$tmp/src"; src="$tmp/src"
 root="$tmp/plugin"; skill="$root/skills/3d-person-maker"; mkdir -p "$root/.claude-plugin" "$root/skills" "$skill/assets/editor"

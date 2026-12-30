@@ -134,7 +134,8 @@ def go(src, out, name=None, triangles=69000, most=4096):
     for p, F in zip(P, new):      # drop the points nobody uses any more
         k = np.unique(F); at = np.zeros(len(p['V']), int); at[k] = np.arange(len(k)); p.update(F=at[F], **{n: p[n][k] for n in ('V', 'N', 'uv', 'J', 'W')}, morphs={n: d[k] for n, d in p['morphs'].items()})
     P = [p for p in P if len(p['F'])]
-    for p in P: g = p['mat']['page']; p['slot'] = {'solid': 'Body', 'cut': 'Hair', 'fade': 'Fade', 'toon': 'Toon' if p['mat'].get('width') else 'ToonPlain'}[g]
+    cloth = [i for i, b in enumerate(fig['bones']) if b['name'].startswith('skirt')]      # a swinging cloth is two walls 3 mm apart, which change places where a raised leg twists it: its outline is drawn further back, or the line of the back wall would show as a dark patch
+    for p in P: g = p['mat']['page']; p['slot'] = {'solid': 'Body', 'cut': 'Hair', 'fade': 'Fade', 'toon': 'ToonPlain' if not p['mat'].get('width') else 'ToonSkirt' if (p['W'] * np.isin(p['J'], cloth)).max() > .2 else 'Toon'}[g]
     groups = [(n, q) for n, q in (('Body', [p for p in P if p['name'] in FACE]), ('Outfit', [p for p in P if p['name'] not in FACE])) if q]; slots = list(dict.fromkeys(p['slot'] for _, q in groups for p in q)); vram = 0
     for g in pages:
         for k, im in made[g].items():
@@ -142,7 +143,7 @@ def go(src, out, name=None, triangles=69000, most=4096):
             images[f'{g}_{k}'] = im; vram += im.width * im.height * (1 if im.mode == 'RGBA' or k == 'relief' else .5) * 4 / 3 / 2 ** 20
     f = lambda g, k: f'{name}_{g}_{k}.png' if k in made.get(g, {}) else ''
     for s in slots:
-        g = {'Body': 'solid', 'Hair': 'cut', 'Fade': 'fade'}.get(s, 'toon'); m = [p['mat'] for p in P if p['slot'] == s]; mats.append(dict(name=s, page=g, base=f(g, 'base'), relief=f(g, 'relief'), gloss=f(g, 'gloss'), shade=f(g, 'shade'), line=f(g, 'line'), width=round(float(np.mean([x.get('width', 0) for x in m])), 6), cutoff=float(m[0]['cutoff']), rough=float(np.mean([x['rough'] for x in m]))))
+        g = {'Body': 'solid', 'Hair': 'cut', 'Fade': 'fade'}.get(s, 'toon'); m = [p['mat'] for p in P if p['slot'] == s]; mats.append(dict(name=s, page=g, base=f(g, 'base'), relief=f(g, 'relief'), gloss=f(g, 'gloss'), shade=f(g, 'shade'), line=f(g, 'line'), width=round(float(np.mean([x.get('width', 0) for x in m])), 6), back=.018 if s == 'ToonSkirt' else 0., cutoff=float(m[0]['cutoff']), rough=float(np.mean([x['rough'] for x in m]))))
     eyes = [b['at'] for b in fig['bones'] if b['human'] in ('LeftEye', 'RightEye')]; head = next(b for b in fig['bones'] if b['human'] == 'Head')['at']; view = np.mean(eyes, 0) + [0, 0, .05] if eyes else head + [0, .08, .1]
     folder = os.path.join(out, name); os.makedirs(folder, exist_ok=True); write_fbx(os.path.join(folder, name + '.fbx'), fig, groups, slots)
     for k, im in images.items(): im.save(os.path.join(folder, f'{name}_{k}.png'))

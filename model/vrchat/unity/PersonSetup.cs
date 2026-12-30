@@ -17,7 +17,7 @@ using VRC.SDK3.Dynamics.PhysBone.Components;
 namespace ThreeDPersonMaker
 {
     [Serializable] public class Human { public string bone, human; }
-    [Serializable] public class Look { public string name, page, @base, relief, gloss, shade, line; public float width, cutoff, rough; }
+    [Serializable] public class Look { public string name, page, @base, relief, gloss, shade, line; public float width, back, cutoff, rough; }
     [Serializable] public class Twist { public string bone, follows, axis; public float share; }
     [Serializable] public class Sway { public string kind, root; public float pull, spring, stiffness, gravity, falloff, immobile, radius; public int[] colliders; }
     [Serializable] public class Bump { public string bone; public float[] a, b; public float radius; }
@@ -111,7 +111,7 @@ namespace ThreeDPersonMaker
             {
                 Set(m, "_UseShadow", 1); Set(m, "_ShadowBorder", .45f); Set(m, "_ShadowBlur", .04f); Set(m, "_ShadowBorderRange", 0); Set(m, "_ShadowStrength", 1); Set(m, "_ShadowEnvStrength", 0); Set(m, "_ShadowReceive", 0); Set(m, "_Cull", lines ? 2 : 0); Set(m, "_LightMinLimit", .1f);
                 m.SetColor("_ShadowColor", Color.white); m.SetTexture("_ShadowColorTex", pic(k.shade, false, false, false)); m.SetColor("_Shadow2ndColor", Color.clear); m.SetColor("_Shadow3rdColor", Color.clear);
-                if (lines) { m.SetTexture("_OutlineTex", pic(k.line, false, false, false)); m.SetColor("_OutlineColor", Color.white); Set(m, "_OutlineWidth", k.width * 100); Set(m, "_OutlineFixWidth", .5f); }      // lilToon counts in centimetres
+                if (lines) { m.SetTexture("_OutlineTex", pic(k.line, false, false, false)); m.SetColor("_OutlineColor", Color.white); Set(m, "_OutlineWidth", k.width * 100); Set(m, "_OutlineFixWidth", .5f); Set(m, "_OutlineZBias", k.back); }      // lilToon counts in centimetres
             }
             else if (k.page == "solid" || k.page == "cut")
             {
