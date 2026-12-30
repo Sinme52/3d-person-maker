@@ -5,7 +5,7 @@
 | 作るもの | 形式 | 手順 |
 |---|---|---|
 | 顔・胸像（スライダーで直せる、表情と口の形つき） | 顔エディタ、GLB | [`SKILL.md`](.claude/skills/3d-person-maker/SKILL.md) |
-| 写実寄りの全身（骨、立つ・歩く・手を振る動き、視線つき） | GLB | [`fullbody.md`](.claude/skills/3d-person-maker/references/fullbody.md) |
+| 写実寄りの全身（骨、立つ・歩く・手を振る動き、喜怒哀楽の表情、視線つき） | GLB | [`fullbody.md`](.claude/skills/3d-person-maker/references/fullbody.md) |
 | アニメ調の全身 | VRM 1.0 | [`anime.md`](.claude/skills/3d-person-maker/references/anime.md) |
 
 全身の2つは、VRChatのアバターとして使える形（FBX入りの `.unitypackage`）にも書き出せます（[`vrchat.md`](.claude/skills/3d-person-maker/references/vrchat.md)）。
@@ -92,7 +92,7 @@ python model/character.py キャラ.json 出力フォルダ   # 頭と胸像の 
 口が動くモデルは `face.mjs glb` で書き出します。
 
 ```bash
-face.mjs glb キャラ.json --speech                 # 22種類の口の形をモーフターゲット（シェイプキー）として入れる
+face.mjs glb キャラ.json --speech                 # 22種類の口の形と5つの表情をモーフターゲット（シェイプキー）として入れる
 face.mjs glb キャラ.json --say "こんにちは"        # さらに、この言葉を話すアニメーションを入れる
 ```
 
@@ -295,7 +295,7 @@ model/figure/make.sh human_base_meshes_bundle.blend 船長.glb out/captain
 1. 実際の人の体の形に胸像を載せた灰色の人形を描く（`guide.py`）。その上に、前・左・後ろの衣装の絵を画像生成AIで描く。描いた絵と指示文は `reference/captain/` にあります。
 2. 絵の輪郭と、絵から読んだ面の向き（DAViD）に体の形を合わせる（`layer1.py`、`layer1b.py`）。コートの裾、ブーツ、手は別に作る（`skirt.py`、`boot.py`、`hand.py`）。
 3. 襟・ベルト・ボタン・袖口・靴底などを別々の部品として組み立て（`parts.py`、`fit.py`）、絵を貼る（`paint.py`）。腕に隠れた脇は、腕を消した絵（`side.jpg`）で埋めます。
-4. 59本の骨（指3関節ずつ、目、コートの裾）を入れ（`joints.py`、`rig.py`）、立つ・歩く・敬礼の動き（`motion.py`）を付けて書き出す（`export.py`）。胸像の22種類の口の形も残ります。
+4. 59本の骨（指3関節ずつ、目、コートの裾）を入れ（`joints.py`、`rig.py`）、立つ・歩く・敬礼の動き（`motion.py`）を付けて書き出す（`export.py`）。胸像の22種類の口の形と5つの表情も残ります。
 
 ### 上着とズボンの人物（飛行士、山岳ガイド）
 
@@ -314,7 +314,7 @@ model/figure/make_suit.sh human_base_meshes_bundle.blend 山岳ガイド.glb ref
 
 ```bash
 python model/figure/person.py new  work --bust 胸像.glb --sex male --height 1780   # 灰色の人形（この上に設計図を描く）
-python model/figure/person.py hand work     # 設計図のずれを直し、手と横の絵の下敷きを作る
+python model/figure/person.py hand work     # 設計図のずれと靴底の高さを直し、白い服や靴が背景に溶けるなら背景を置きかえ、手と横の絵の下敷きを作る
 python model/figure/person.py read work     # 裾・袖口・襟・靴・色を絵から読む。check.jpg で確かめる
 python model/figure/person.py make work     # 全身を組み立てる（4コアで約10分）
 python model/figure/person.py show work     # 設計図との比較と、動きの絵
@@ -375,6 +375,17 @@ model/figure/make_suit.sh human_base_meshes_bundle.blend ゾンビ.glb reference
 - **動きの見本:** `look` に、左右・上下の視線と3回のまばたきが入っています。
 - **人物ごとの調整:** `char.json` の `eyes` に書きます。`lid` は上まぶたの動く高さ（mm、標準7。眉が近い人は小さく）、`bulge` は角膜のふくらみ（標準1。瞳がまぶたに当たるときは小さく）、`iris`・`pupil_r` は瞳と瞳孔の半径（mm）、`white` は白目の色です。
 
+### 表情
+
+胸像の表情（筋肉の縮み）を、そのまま全身へ引き継ぎます。見え方は [`docs/figure_faces.jpg`](docs/figure_faces.jpg) にあります（左から喜び・怒り・悲しみ・楽しみ・驚き）。
+
+- **名前:** `happy`（喜び）、`angry`（怒り）、`sad`（悲しみ）、`relaxed`（楽しみ）、`surprised`（驚き）。VRM の表情と同じ名前です。`head`・`head_bottom`・`mouth_lining`・`teeth_tongue`・`lashes`・`eye_shade`・`hair` のうち、その名前を持つ面を全部同じ値（0〜1）にします。
+- **重ねる:** 口の形とまばたきに足し合わせて使えます。重ねたときに動きすぎないように、口の開きとまぶたの下がりは顔エディタの型より控えめです。表情どうしは、合計が1を超えないようにします。
+- **しわ:** 額や鼻の横のしわは面の向き（モーフの `NORMAL`）で出します。Unity や Blender など、モーフの面の向きを読まないソフトでは弱くなります。
+- **動きの見本:** `feel` に、5つを順に見せる動きが入っています。
+- **変える:** 強さは `editor/speech.js` の `FEELINGS`（顔エディタのスライダーの値）です。変えたら、胸像の書き出し（`face.mjs glb --speech`）からやり直します。以前に書き出した胸像には表情が入っていないので、同じようにやり直します。
+- **眼球との関係:** `eyes.py` が、表情で動いたまぶたを眼球の外に保ち、まぶたの影とまつ毛も一緒に動かします。
+
 ### 回して見るページ
 
 `model/figure/viewer/` にあります。`gzip -9 -c captain_web.glb > captain.bin` のように `captain.bin`、`pilot.bin`、`guide.bin`、`pianist.bin`、`zombie.bin` を同じ場所に置き、Webサーバー越しに開きます。人物は `viewer.js` の `CAST` で増やせます。
@@ -390,7 +401,7 @@ model/figure/make_suit.sh human_base_meshes_bundle.blend ゾンビ.glb reference
 | ひな形、色見本 | `looks.py` の `STARTERS`、`SWATCHES` |
 | 筋肉（通り道・太さ）、表情の動き、表情の型 | `muscles.py` の `STRAPS`・`RINGS`、`MOVES`、`EXPRESSIONS`。筋肉の形を変えたら `python model/muscles.py` で `muscles.npz` を作り直す |
 | 口の開き方、歯、舌 | `mouth.py` |
-| 話すときの口の形、音の長さ、英語のつづりの読み方 | `editor/speech.js` の `SHAPES`、`GROUPS`・`BEAT`、`RULES`・`ODD`（ここだけは作り直しが要りません） |
+| 話すときの口の形、書き出すモデルに入る表情、音の長さ、英語のつづりの読み方 | `editor/speech.js` の `SHAPES`、`FEELINGS`、`GROUPS`・`BEAT`、`RULES`・`ODD`（ここだけは作り直しが要りません） |
 | スライダー、部位の型、骨格の型 | `facekit.py` の `P`、`PRESETS`、`MACROS` |
 
 変えたあとは `python model/editor_export.py` で `face.glb` と目の画像を作り直します。頭蓋骨は `python model/skullfit.py <BodyParts3DのOBJフォルダ>` で作り直せます。
@@ -405,10 +416,12 @@ python model/vrchat/check.py out/florist.vrm out/vrchat/florist             # �
 
 VRChatは GLB と VRM を直接は受け取らないので、FBX と絵と、Unityの中で自動で組み立てるスクリプトを1つの `.unitypackage` にまとめます。VRChatのアバター用プロジェクト（Unity 2022.3.22f1）に入れると、プレハブができます。[`docs/vrchat.jpg`](docs/vrchat.jpg) は、変換の前後と、腕を上げた姿・口・まばたき・目の動きです。
 
-- **軽さ**：写実寄りの約60万ポリゴンを6万9千に減らし、消えるしわは法線の絵に写します。材質は4〜5個、メッシュは2個にまとめます。見本の12人は、公開されている上限の表と照らすと、どれもPCの「Good」に入る計算です。Unityで試した2人（山岳ガイドと花屋）は、VRChat SDK の計算でも「Good」でした。
-- **動くところ**：VRChatの口の形15種、まばたき、視線、髪とスカートの揺れ（PhysBone）、手首のひねり、コートとドレスの裾。口の形は、写実寄りでは録れている22種から選び、アニメ調では5つの母音を混ぜて作ります。
-- **確かめ方**：`check.py` は、書き出したFBXの点が元のモデルと同じ場所にあるか、腕を真横に上げても同じ形になるかを測ります。見本の12人では、ずれは最大0.04 mmでした。Unityでは 2022.3.62f3 と VRChat SDK 3.10.7 で組み立てを試しました。VRChatへのアップロードと、VRChatの中での見た目や揺れは、まだ試していません。
-- **まだできないこと**：Quest・スマートフォン向けの軽い版、手の形で表情を切り替える設定、写実寄りの喜怒哀楽。写実寄りの人物は、腕を真横より上げると脇の布が膜のように伸びます（元のモデルと同じ）。長いスカートは、膝を深く曲げると足が布を突き抜けることがあります。アニメ調は [lilToon](https://lilxyzw.github.io/lilToon/) を入れていないと、影の段と輪郭線が出ません。
+- **軽さ**：写実寄りの約60万ポリゴンを6万9千に減らし、消えるしわは法線の絵に写します。材質は4〜5個、メッシュは2個にまとめます。見本の12人は、公開されている上限の表と照らすと、どれもPCの「Good」に入る計算です。Unityで試した写実寄り6人とアニメ調4人は、VRChat SDK の計算でも「Good」でした。
+- **動くところ**：VRChatの口の形15種、まばたき、視線、表情5種とウインク、髪とスカートの揺れ（PhysBone）、手首のひねり、コートとドレスの裾。口の形は、写実寄りでは録れている22種から選び、アニメ調では5つの母音を混ぜて作ります。
+- **表情の切り替え**：手の形（こぶしで怒り、ピースで喜びなど）と、メニューの「表情」で変えられます。写実寄りもアニメ調も同じです。目を細める表情やもともと口が開く表情に、VRChatのまばたきと口の動きが重なると、まぶたや唇が行きすぎます。そこで、書き出すときに重なりを測り、行きすぎる表情のあいだだけ、VRChatのまばたきと視線、または口の動きを止めます。まばたきは、残りのぶんだけ閉じる動きに置きかえます。
+- **VRChat用にだけ直すところ**：元のモデルのままでは崩れる姿勢があるので、書き出すときに直します。腕を真横より上げたときの脇の布の伸び、目を閉じたときのまぶたの筋（どちらも写実寄り）、膝を曲げたときに足がスカートを突き抜けること（スカートの前は太ももに、後ろは腰に付いていきます）、足を上げたときにアニメ調のスカートの輪郭線が布の表へはみ出すことと、セーターの下のスカートの上端がすそから前へ出ること。
+- **確かめ方**：`check.py` は、書き出したFBXの点が元のモデルと同じ場所にあるか、腕を真横に上げても同じ形になるかを測ります。見本の12人では、ずれは最大0.04 mmでした。Unityでは 2022.3.62f3 と VRChat SDK 3.10.7 で組み立てを試し、表情つきの7人は、手の形とメニューの896通りの組み合わせで正しい表情に切り替わりました。VRChatへのアップロードと、VRChatの中での見た目や揺れは、まだ試していません。
+- **まだできないこと**：Quest・スマートフォン向けの軽い版。アニメ調は [lilToon](https://lilxyzw.github.io/lilToon/) を入れていないと、影の段と輪郭線が出ません。
 
 ## 制限
 

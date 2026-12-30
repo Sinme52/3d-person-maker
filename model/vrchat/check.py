@@ -1,6 +1,6 @@
 """Read the finished FBX again and look at it: check.py figure.glb OUTDIR/NAME  ->  NAME_check.jpg beside the folder, and numbers
 
-Top row: the figure before and the FBX (front, three quarters, back), then the FBX with its arms out. Below: the face at rest, with mouth shapes, lids and eyes.
+Top row: the figure before and the FBX (front, three quarters, back), then the FBX with its arms out. Below: the face at rest, with mouth shapes, lids and eyes. Last row: the expressions, as they are and with the lids shut or while speaking, whichever VRChat may add.
 """
 import json, math, os, sys, tempfile
 import bpy, numpy as np
@@ -18,7 +18,7 @@ for a, b in (('Hips', 'Spine'), ('Spine', 'Head'), ('LeftUpperArm', 'LeftLowerAr
     if bones[humans[a]] not in bones[humans[b]].parent_recursive: bad.append(f'{b} does not hang on {a}')
 tri = sum(len(o.data.polygons) for o in mesh); keys = {k.name for o in mesh if o.data.shape_keys for k in o.data.shape_keys.key_blocks}
 if tri != info['numbers']['triangles']: bad.append(f"{tri} triangles instead of {info['numbers']['triangles']}")
-bad += [f'shape {k} is missing' for k in info['mouths'] + info['lids'] if k not in keys]
+bad += [f'shape {k} is missing' for k in info['mouths'] + info['lids'] + [f['name'] for f in info['faces']] if k not in keys]
 for o in mesh:
     W = np.zeros(len(o.data.vertices)); n = np.zeros(len(W), int)
     for v in o.data.vertices: W[v.index] = sum(g.weight for g in v.groups); n[v.index] = len(v.groups)
@@ -26,7 +26,7 @@ for o in mesh:
 # arms straight out: does the FBX bend as the figure does?
 def between(a, b):
     a, b = (np.asarray(v, float) / np.linalg.norm(v) for v in (a, b)); v = np.cross(a, b); K = np.array([[0, -v[2], v[1]], [v[2], 0, -v[0]], [-v[1], v[0], 0]]); return np.eye(3) + K + K @ K / (1 + a @ b)
-fig = source.read(src); body.twist_bones(fig); B = fig['bones']; h = {b['human']: i for i, b in enumerate(B) if b['human']}; low = min(p['V'][:, 1].min() for p in fig['parts']); G = [np.eye(3) for _ in B]; pb = arm.pose.bones; X = np.array([[1., 0, 0], [0, 0, -1], [0, 1, 0]])      # glTF -> Blender
+fig = source.read(src); body.prepare(fig); B = fig['bones']; h = {b['human']: i for i, b in enumerate(B) if b['human']}; low = min(p['V'][:, 1].min() for p in fig['parts']); G = [np.eye(3) for _ in B]; pb = arm.pose.bones; X = np.array([[1., 0, 0], [0, 0, -1], [0, 1, 0]])      # glTF -> Blender
 for s, x in (('Left', 1.), ('Right', -1.)):
     for a, b in (('UpperArm', 'LowerArm'), ('LowerArm', 'Hand'), ('Hand', 'MiddleProximal')):
         R = between(B[h[s + b]]['at'] - B[h[s + a]]['at'], [x, 0, 0]); todo = [h[s + a]]
@@ -87,4 +87,12 @@ for l, k, e in (('aa', dict(v_aa=1), None), ('ou', dict(v_ou=1), None), ('e', di
     shape(**k)
     if e: look(*e)
     C.append(shot(l, 0, **near)); zero()
-top = row(A); rest = row(B + C[:3]); more = row(C[3:]); im = Image.new('RGB', (max(top.width, rest.width, more.width), top.height + 660), 'white'); im.paste(top, (0, 0)); im.paste(rest, (0, 660)); im.paste(more, (0, 990)); im.save(folder + '_check.jpg', quality=90); print(folder + '_check.jpg'); print('\n'.join('PROBLEM: ' + b for b in bad) or f'all right: {len(humans)} bones Unity knows, {tri:,} triangles, {len(keys) - 1} shapes'); sys.exit(bool(bad))
+E, F = [], []
+for f in info['faces']:
+    n = f['name']; shape(**{n: 1}); E.append(shot(n, 0, **near)); add = dict(blink=f['blink'] if f['eyes'] else 1) if f['blink'] or not f['eyes'] else dict(v_aa=1) if not f['mouth'] else None
+    if add: shape(**add); F.append(shot(f"{n} + {next(iter(add))}", 0, **near))
+    else: F.append(shot(n, 40, **near))
+    zero()
+rows = [row(A), row(B + C[:3]), row(C[3:])] + ([row(E), row(F)] if E else []); im = Image.new('RGB', (max(r.width for r in rows), sum(r.height for r in rows)), 'white'); y = 0
+for r in rows: im.paste(r, (0, y)); y += r.height
+im.save(folder + '_check.jpg', quality=90); print(folder + '_check.jpg'); print('\n'.join('PROBLEM: ' + b for b in bad) or f'all right: {len(humans)} bones Unity knows, {tri:,} triangles, {len(keys) - 1} shapes'); sys.exit(bool(bad))

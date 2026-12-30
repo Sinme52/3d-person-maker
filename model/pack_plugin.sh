@@ -2,7 +2,7 @@
 # Pack everything into a plugin for Claude: ./pack_plugin.sh OUTDIR [version]  ->  OUTDIR/3d-person-maker-plugin.zip
 # Only files that are committed go in. The whole skill lies in one folder, so nothing has to be fetched later.
 set -euo pipefail
-cd "$(dirname "$0")/.."; mkdir -p "$1"; dest=$(realpath "$1"); zip="$dest/3d-person-maker-plugin.zip"; version=${2:-1.1.0}
+cd "$(dirname "$0")/.."; mkdir -p "$1"; dest=$(realpath "$1"); zip="$dest/3d-person-maker-plugin.zip"; version=${2:-1.2.0}
 [ ! -e "$zip" ] || { echo "$zip exists already"; exit 1; }
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT; mkdir "$tmp/src"; git archive HEAD | tar x -C "$tmp/src"; src="$tmp/src"
 root="$tmp/plugin"; skill="$root/skills/3d-person-maker"; mkdir -p "$root/.claude-plugin" "$root/skills" "$skill/assets/editor"
@@ -29,9 +29,9 @@ cat > "$root/README.md" <<'J'
 画像や文章から、3Dの人物モデルを作るプラグインです。「この画像を3Dの人物にして」のように頼みます。
 
 - **胸像**：表情と口の形つき。スライダーで直せます（GLB）
-- **写実寄りの全身**：骨と、立つ・歩く・手を振る動きつき（GLB）
+- **写実寄りの全身**：骨、立つ・歩く・手を振る動き、喜怒哀楽の表情つき（GLB）
 - **アニメ調の全身**：VRM 1.0
-- **VRChat用**：上の全身を、Unityに入れる `.unitypackage` へ書き出し（PC向け）
+- **VRChat用**：上の全身を、Unityに入れる `.unitypackage` へ書き出し（PC向け。表情は手の形とメニューで変えられます）
 
 三面図などを描くときは、画像生成のスキル（`gpt-image` や `nano-image`）が別に要り、その API 料金がかかります。深度の推定モデル（1.4GB）などは、初めて使うときに配布元から取得します。
 

@@ -22,28 +22,71 @@ https://dbarchive.biosciencedbc.jp/en/bodyparts3d/download.html (modified by 3d-
 unity = lambda v: [round(float(x), 5) + 0. for x in (-v[0], v[1], v[2])]          # glTF is right-handed, Unity left-handed
 
 
-def swaying(fig):
-    """Hair, skirt and scarf: one PhysBone for all the strands that hang on the same bone. Adds the bones that hold them."""
+def swaying(fig, follow):
+    """Hair, skirt and scarf: one PhysBone for all the strands that hang on the same bone. Adds the bones that hold them.
+    The skirt hangs on the hips. Its front goes most of the way with a raised thigh, its back stays behind the shin; follow gets those shares."""
     B, S = fig['bones'], fig['sway']
     if not S or not S['chains']: return [], []
-    groups = {}
-    for c in S['chains']: groups.setdefault((re.match(r'[a-z]+', c['name']).group(), B[c['bones'][0]]['parent']), []).append(c)
+    groups = {}; chains = list(S['chains']); hips = next(i for i, b in enumerate(B) if b['human'] == 'Hips'); reach = lambda c: np.linalg.norm(B[c['bones'][-1]]['at'] - B[c['bones'][0]]['at'])
+    for c in chains:
+        k = re.match(r'[a-z]+', c['name']).group(); b = B[c['bones'][0]]; p = b['parent']; side = ''
+        if k == 'skirt' and (B[p]['human'] or '').endswith('UpperLeg'): side = 'front' if b['at'][2] > B[hips]['at'][2] else 'back'
+        groups.setdefault((k, p, side), []).append(c)
+    while sum(1 + sum(len(c['bones']) for c in C) for C in groups.values()) > 64:       # more than "Good" allows: the shortest strand of hair stays still
+        k, c = min(((k, c) for k, C in groups.items() if k[0] == 'hair' for c in C), key=lambda x: reach(x[1]), default=(None, None))
+        if k is None: break
+        groups[k].remove(c)
+        if not groups[k]: del groups[k]
     out = []
-    for (kind, p), C in groups.items():
-        B.append(dict(name=f"{kind}_{B[p]['human'] or p}", parent=p, at=B[p]['at'].copy(), human=None)); h = len(B) - 1; n = 0
+    for (kind, p, side), C in groups.items():
+        B.append(dict(name=f"{kind}_{side}{B[p]['human'] or p}", parent=hips if side else p, at=B[p]['at'].copy(), human=None)); h = len(B) - 1; n = 0
+        if side: follow.append((B[h]['name'], B[p]['name'], .75 if side == 'front' else .25))
         for c in C: B[c['bones'][0]]['parent'] = h; n += len(c['bones'])
         f = lambda k: float(np.mean([c[k] for c in C])); cloth = kind == 'skirt'
-        out.append(dict(kind=kind, root=h, count=n + 1, pull=round(min(.6, .12 + .12 * f('stiff')), 3), spring=round(.55 - .4 * f('drag'), 3), stiffness=.25 if cloth else .15, gravity=round(min(.3, .4 * f('gravity')), 3), falloff=1., immobile=.45 if cloth else .25, radius=round(f('radius'), 4), wants=sorted({k for c in C for k in c['colliders']}), colliders=[]))
+        out.append(dict(kind=kind, root=h, count=n + 1, pull=round(min(.6, .12 + .12 * f('stiff')), 3), spring=round(.55 - .4 * f('drag'), 3), stiffness=.25 if cloth else .15, gravity=round(min(.3, .4 * f('gravity')), 3), falloff=1., immobile=.45 if cloth else .25, radius=round(f('radius'), 4), wants=sorted({k for c in C for k in c['colliders']}), leg=(B[p]['human'] or '')[:-8] if side else '', colliders=[]))
     # colliders in order of use, as long as the sums stay within "Good"
-    prefer = dict(skirt=('UpperLeg', 'LowerLeg'), hair=('UpperChest', 'Neck', 'Chest', 'Head')); checks, used = 0, []
+    prefer = dict(hair=('UpperChest', 'Neck', 'Chest', 'Head')); checks, used = 0, []
     for step in range(4):
         for g in out:
-            order = prefer.get(g['kind'], prefer['hair'])
+            legs = (g['leg'], 'Right' if g['leg'] == 'Left' else 'Left'); order = [s + n for s in legs for n in ('UpperLeg', 'LowerLeg')] if g['leg'] else prefer['hair']
             for k in g['wants']:
                 name = B[S['colliders'][k]['bone']]['human'] or ''
-                if step < len(order) and name.replace('Left', '').replace('Right', '') == order[step] and checks + g['count'] <= 128 and (k in used or len(used) < 8): g['colliders'].append(k); checks += g['count']; used += [k] if k not in used else []
+                if step < len(order) and name == order[step] and checks + g['count'] <= 128 and (k in used or len(used) < 8): g['colliders'].append(k); checks += g['count']; used += [k] if k not in used else []
     for g in out: g['colliders'] = [used.index(k) for k in g['colliders']]
-    return out, [S['colliders'][k] for k in used]
+    hits = [dict(S['colliders'][k]) for k in used]
+    for g in out:       # a strand that touches the body at rest would be pushed away from where it was drawn: there the body gets slimmer
+        inside = [i for i in range(len(B)) if _above(B, i, g['root'])]; ends = [(B[B[i]['parent']]['at'], B[i]['at']) for i in inside if B[i]['parent'] != g['root']]
+        if not ends: continue
+        P = np.vstack([p + (q - p) * t for p, q in ends for t in ((1.,) if g['kind'] == 'skirt' else np.linspace(0, 1, 9))])
+        for k in g['colliders']:
+            c = hits[k]; a, b = B[c['bone']]['at'] + c['a'], B[c['bone']]['at'] + c['b']; t = ((P - a) @ (b - a) / max((b - a) @ (b - a), 1e-9)).clip(0, 1); c['r'] = max(.5 * c['r'], min(c['r'], np.linalg.norm(P - a - t[:, None] * (b - a), axis=1).min() - g['radius'] - .001))
+    return out, hits
+
+
+def _above(B, i, root):
+    while i is not None and i >= 0:
+        i = B[i]['parent']
+        if i == root: return True
+    return False
+
+
+def hold_hem(fig):
+    """A skirt worn under a loose top: what the top covers stays on the hips, or a raised leg would push the waist of the skirt out through the hem of the top.
+    Below that hem the skirt takes up its own movement again bit by bit; over a longer way the thigh would show through the cloth."""
+    from scipy.spatial import cKDTree
+    B, P = fig['bones'], fig['parts']; sway = np.array([bool(re.match(r'skirt(\d|_\w*UpperLeg)', b['name'])) for b in B]); trunk = np.isin([b['human'] or '' for b in B], ('Hips', 'Spine', 'Chest')); hips = next(i for i, b in enumerate(B) if b['human'] == 'Hips'); c = B[hips]['at']
+    share = lambda p, k: (p['W'] * k[p['J']]).sum(1) / np.maximum(p['W'].sum(1), 1e-9); skirts = [p for p in P if (share(p, sway) > .2).any()]
+    if not skirts: return
+    V, W = np.vstack([p['V'] for p in skirts]), np.concatenate([share(p, sway) for p in skirts]); tree = cKDTree(V); r = lambda v: np.linalg.norm((v - c)[:, [0, 2]], axis=1); hem = []
+    for p in P:
+        if any(p is q for q in skirts): continue
+        t, i = tree.query(p['V']); k = (t < .035) & (r(p['V']) > r(V[i]) + .0005) & (share(p, trunk) > .5)
+        if (k & (W[i] > .2)).sum() > 20: hem.append(p['V'][k][:, 1].min())
+    if not hem: return
+    for p in skirts:
+        m = ((min(hem) - p['V'][:, 1]) / (.12 * c[1])).clip(0, 1); D = np.zeros((len(m), len(B))); np.add.at(D, (np.arange(len(m))[:, None], p['J']), p['W']); s = (D * sway).sum(1) * (1 - m); D[:, sway] *= m[:, None]; D[:, hips] += s
+        J = np.argsort(-D, 1, kind='stable')[:, :4]; w = np.take_along_axis(D, J, 1); p['J'], p['W'] = J, w / w.sum(1, keepdims=True)
+    print(f'skirt held on the hips down to {min(hem):.3f} m, where the top ends')
 
 
 def order_bones(fig):
@@ -109,10 +152,11 @@ def rank(r): return {k: next((n for n, m in zip(RANKS, LIMITS[k]) if v <= m), 'V
 
 def go(src, out, name=None, triangles=69000, most=4096):
     t0 = time.time(); name = re.sub(r'[\\/:*?"<>|\s.]+', '_', name or os.path.splitext(os.path.basename(src))[0]).strip('_') or 'person'; fig = source.read(src); anime = fig['kind'] == 'anime'; print(f"{name}: {'anime' if anime else 'realistic'}, {len(fig['bones'])} bones, {sum(len(p['F']) for p in fig['parts']):,} triangles")
-    follow = body.twist_bones(fig); turn = body.shapes(fig); body.dim_mouth(fig); chains, hits = swaying(fig); ends = [(fig['bones'][c['bone']]['at'] + c['a'], fig['bones'][c['bone']]['at'] + c['b']) for c in hits]; hb = [fig['bones'][c['bone']]['name'] for c in hits]; roots = [fig['bones'][c['root']]['name'] for c in chains]; order_bones(fig); body.names(fig); called = {b['old']: b['name'] for b in fig['bones']}
+    follow = body.prepare(fig); body.lids(fig); turn = body.shapes(fig); feel = body.faces(fig); body.dim_mouth(fig); chains, hits = swaying(fig, follow); ends = [(fig['bones'][c['bone']]['at'] + c['a'], fig['bones'][c['bone']]['at'] + c['b']) for c in hits]; hb = [fig['bones'][c['bone']]['name'] for c in hits]; roots = [fig['bones'][c['root']]['name'] for c in chains]; order_bones(fig); body.names(fig); called = {b['old']: b['name'] for b in fig['bones']}
     P = fig['parts']; low = min(p['V'][:, 1].min() for p in P)
     for p in P: p['V'][:, 1] -= low
     for b in fig['bones']: b['at'] = b['at'] - [0, low, 0]
+    if anime: hold_hem(fig)
     # one sheet of pictures per material
     mats, images = [], {}; pages = [g for g in ('solid', 'cut', 'fade', 'toon') if any(p['mat']['page'] == g for p in P)]; made = {}
     for g in pages: made[g] = sheets.sheet(fig, g, [p for p in P if p['mat']['page'] == g], most if g in ('solid', 'toon') else min(most, 2048)); print(f"sheet {g}: {made[g]['base'].size}, pictures at {made[g]['scale']:.2f} of the size they need")
@@ -120,11 +164,12 @@ def go(src, out, name=None, triangles=69000, most=4096):
     for g in pages:
         q = [p for p in P if p['mat']['page'] == g]; W, H = made[g]['base'].size
         if g in ('solid', 'cut'): half = (max(W // 2, 256), max(H // 2, 256)); made[g]['relief'] = sheets.relief(q, [F for p, F in zip(P, new) if p['mat']['page'] == g], half)
-        if g == 'solid': made[g]['gloss'] = sheets.gloss(q, (max(W // 4, 128), max(H // 4, 128)))
+        if g == 'solid': made[g]['gloss'] = sheets.gloss(q, (max(W // 4, 128), max(H // 4, 128)), made[g]['base'])
     for p, F in zip(P, new):      # drop the points nobody uses any more
         k = np.unique(F); at = np.zeros(len(p['V']), int); at[k] = np.arange(len(k)); p.update(F=at[F], **{n: p[n][k] for n in ('V', 'N', 'uv', 'J', 'W')}, morphs={n: d[k] for n, d in p['morphs'].items()})
     P = [p for p in P if len(p['F'])]
-    for p in P: g = p['mat']['page']; p['slot'] = {'solid': 'Body', 'cut': 'Hair', 'fade': 'Fade', 'toon': 'Toon' if p['mat'].get('width') else 'ToonPlain'}[g]
+    cloth = [i for i, b in enumerate(fig['bones']) if b['name'].startswith('skirt')]      # a swinging cloth is two walls 3 mm apart, which change places where a raised leg twists it: its outline is drawn further back, or the line of the back wall would show as a dark patch
+    for p in P: g = p['mat']['page']; p['slot'] = {'solid': 'Body', 'cut': 'Hair', 'fade': 'Fade', 'toon': 'ToonPlain' if not p['mat'].get('width') else 'ToonSkirt' if (p['W'] * np.isin(p['J'], cloth)).max() > .2 else 'Toon'}[g]
     groups = [(n, q) for n, q in (('Body', [p for p in P if p['name'] in FACE]), ('Outfit', [p for p in P if p['name'] not in FACE])) if q]; slots = list(dict.fromkeys(p['slot'] for _, q in groups for p in q)); vram = 0
     for g in pages:
         for k, im in made[g].items():
@@ -132,14 +177,14 @@ def go(src, out, name=None, triangles=69000, most=4096):
             images[f'{g}_{k}'] = im; vram += im.width * im.height * (1 if im.mode == 'RGBA' or k == 'relief' else .5) * 4 / 3 / 2 ** 20
     f = lambda g, k: f'{name}_{g}_{k}.png' if k in made.get(g, {}) else ''
     for s in slots:
-        g = {'Body': 'solid', 'Hair': 'cut', 'Fade': 'fade'}.get(s, 'toon'); m = [p['mat'] for p in P if p['slot'] == s]; mats.append(dict(name=s, page=g, base=f(g, 'base'), relief=f(g, 'relief'), gloss=f(g, 'gloss'), shade=f(g, 'shade'), line=f(g, 'line'), width=round(float(np.mean([x.get('width', 0) for x in m])), 6), cutoff=float(m[0]['cutoff']), rough=float(np.mean([x['rough'] for x in m]))))
+        g = {'Body': 'solid', 'Hair': 'cut', 'Fade': 'fade'}.get(s, 'toon'); m = [p['mat'] for p in P if p['slot'] == s]; mats.append(dict(name=s, page=g, base=f(g, 'base'), relief=f(g, 'relief'), gloss=f(g, 'gloss'), shade=f(g, 'shade'), line=f(g, 'line'), width=round(float(np.mean([x.get('width', 0) for x in m])), 6), back=.018 if s == 'ToonSkirt' else 0., cutoff=float(m[0]['cutoff']), rough=float(np.mean([x['rough'] for x in m]))))
     eyes = [b['at'] for b in fig['bones'] if b['human'] in ('LeftEye', 'RightEye')]; head = next(b for b in fig['bones'] if b['human'] == 'Head')['at']; view = np.mean(eyes, 0) + [0, 0, .05] if eyes else head + [0, .08, .1]
     folder = os.path.join(out, name); os.makedirs(folder, exist_ok=True); write_fbx(os.path.join(folder, name + '.fbx'), fig, groups, slots)
     for k, im in images.items(): im.save(os.path.join(folder, f'{name}_{k}.png'))
     r = dict(triangles=sum(len(p['F']) for p in P), texture_mb=round(vram, 1), skinned_meshes=len(groups), materials=sum(len({p['slot'] for p in q}) for _, q in groups), bones=len(fig['bones']), physbones=len(chains), physbone_transforms=sum(c['count'] for c in chains), physbone_colliders=len(hits), physbone_checks=sum(c['count'] * len(c['colliders']) for c in chains)); ranks = rank(r); worst = max(ranks.values(), key=lambda x: (*RANKS, 'Very Poor').index(x))
     names = {k for _, q in groups for p in q for k in p['morphs']}
-    data = dict(format=1, name=name, kind=fig['kind'], height=round(float(max(p['V'][:, 1].max() for p in P)), 4), view=unity(view), humans=[dict(bone=b['name'], human=b['human']) for b in fig['bones'] if b['human']], eyeUp=turn['up'], eyeDown=turn['down'], eyeSide=turn['side'], mouths=['vrc.v_' + m for m in body.MOUTHS] if 'vrc.v_aa' in names else [], lids=['vrc.blink', 'vrc.look_up', 'vrc.look_down'] if 'vrc.blink' in names else [], materials=mats,
-                twists=[dict(bone=called[b], follows=called[s], share=w, axis='y') for b, s, w in follow] + [dict(bone=f'skirt_{n}_{s[0]}', follows=s + 'UpperLeg', share=w, axis='all') for s in ('Left', 'Right') for n, w in (('front', .75), ('side', .35), ('back', .55)) if any(b['name'] == f'skirt_{n}_{s[0]}' for b in fig['bones'])],
+    data = dict(format=1, name=name, kind=fig['kind'], height=round(float(max(p['V'][:, 1].max() for p in P)), 4), view=unity(view), humans=[dict(bone=b['name'], human=b['human']) for b in fig['bones'] if b['human']], eyeUp=turn['up'], eyeDown=turn['down'], eyeSide=turn['side'], mouths=['vrc.v_' + m for m in body.MOUTHS] if 'vrc.v_aa' in names else [], lids=['vrc.blink', 'vrc.look_up', 'vrc.look_down'] if 'vrc.blink' in names else [], faces=feel, materials=mats,
+                twists=[dict(bone=called[b], follows=called[s], share=w, axis='y' if '_twist' in b else 'all') for b, s, w in follow] + [dict(bone=f'skirt_{n}_{s[0]}', follows=s + 'UpperLeg', share=w, axis='all') for s in ('Left', 'Right') for n, w in (('front', .95), ('side', .5), ('back', .45)) if any(b['name'] == f'skirt_{n}_{s[0]}' for b in fig['bones'])],
                 sways=[dict({k: c[k] for k in ('kind', 'pull', 'spring', 'stiffness', 'gravity', 'falloff', 'immobile', 'radius', 'colliders')}, root=called[n]) for c, n in zip(chains, roots)], colliders=[dict(bone=called[b], a=unity(e[0] - [0, low, 0]), b=unity(e[1] - [0, low, 0]), radius=round(c['r'], 4)) for c, e, b in zip(hits, ends, hb)], numbers=r, rank=worst)
     json.dump(data, open(os.path.join(folder, name + '.person.json'), 'w'), ensure_ascii=False, indent=1); open(os.path.join(folder, 'README.txt'), 'w').write(open(os.path.join(HERE, 'unity', 'README.txt')).read() + ('\n' + CREDIT if not anime else ''))
     files = [(f'{HOME}/{name}/{n}', open(os.path.join(folder, n), 'rb').read()) for n in sorted(os.listdir(folder)) if not n.startswith('.') and not n.endswith('.meta')]; files += [(f'{HOME}/Setup/{d}{n}', open(os.path.join(HERE, 'unity', n), 'rb').read()) for d, n in (('Editor/', 'PersonSetup.cs'), ('', 'PersonSurface.shader'), ('', 'PersonFade.shader'))]

@@ -23,7 +23,7 @@ const HELP = `node face.mjs <command>
   view <face.json> [--yaw 0] [--pitch 0] [--out f.jpg]     one large picture
                                       (sheet and view: --at eyes or --at mouth shows them close up; view: --at bust shows down to the chest)
   glb <face.json> [--out f.glb] [--speech] [--say "こんにちは"] [--slow 1]      the bust as a 3D model
-                                      (--speech: with the mouth shapes as morph targets, so that other programs can make it talk;
+                                      (--speech: with the mouth shapes and five expressions as morph targets, so that other programs can make it talk and smile;
                                       --say: also speaks this line, kana or English, as an animation; --slow 1.7 is slower)
   save <face.json> [--store faces.json]    prints the record for the editor; with --store adds it to a local editor's file
   guide [face.json] [--out guide.png]  a grey head from front, side and back: the layout for drawing a three-view sheet

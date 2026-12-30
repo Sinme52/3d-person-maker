@@ -25,6 +25,22 @@ def fill(Q, F, A, out, hit, low):
                 hit[j, i] = 1
 
 
+@njit(cache=True)
+def layers(Q, F, V, first, hit, twice):
+    """Marks in twice the pixels that two places of the figure share, as the outside and the inside of a collar do. A left hand may share with the right one"""
+    H, W = hit.shape
+    for f in range(len(F)):
+        a, b, c = F[f]; x0, y0, x1, y1, x2, y2 = Q[a, 0], Q[a, 1], Q[b, 0], Q[b, 1], Q[c, 0], Q[c, 1]; ar = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0)
+        if abs(ar) < 1e-12: continue
+        for j in range(max(0, int(np.floor(min(y0, y1, y2) - .5))), min(H, int(np.ceil(max(y0, y1, y2))) + 1)):
+            for i in range(max(0, int(np.floor(min(x0, x1, x2) - .5))), min(W, int(np.ceil(max(x0, x1, x2))) + 1)):
+                px, py = i + .5, j + .5; w1 = ((px - x0) * (y2 - y0) - (x2 - x0) * (py - y0)) / ar; w2 = ((x1 - x0) * (py - y0) - (px - x0) * (y1 - y0)) / ar
+                if w1 < -1e-6 or w2 < -1e-6 or w1 + w2 > 1 + 1e-6: continue
+                m = V[a] * (1 - w1 - w2) + V[b] * w1 + V[c] * w2
+                if hit[j, i]: d = first[j, i] - m; twice[j, i] |= min(d[0] ** 2, (first[j, i, 0] + m[0]) ** 2) + d[1] ** 2 + d[2] ** 2 > .003 ** 2
+                else: first[j, i] = m; hit[j, i] = 1
+
+
 def pack(sizes, W, H):
     """Places for rectangles (w, h) on a sheet, tallest first along the skyline, or None when they do not fit"""
     sky = [(0, 0, W)]; out = [None] * len(sizes)
@@ -120,21 +136,22 @@ def tangents(V, N, uv, F):
 
 def relief(parts, light, size):
     """The folds that went with the triangles, as a normal map: the old surface seen from the new one. light: the new triangles of each part"""
-    W, H = size; px = lambda p: p['uv'] * [W, H]; old = np.zeros((H, W, 3)); new = np.zeros((H, W, 7)); a = np.zeros((H, W), 'u1'); b = np.zeros((H, W), 'u1')
+    from scipy.ndimage import binary_dilation
+    W, H = size; px = lambda p: p['uv'] * [W, H]; old = np.zeros((H, W, 3)); new = np.zeros((H, W, 7)); a, b, c, twice = (np.zeros((H, W), 'u1') for _ in range(4)); first = np.zeros((H, W, 3))
     for p, F in zip(parts, light):
         if p.get('flat'): continue      # all its triangles lie on top of each other there
-        fill(px(p), p['F'], np.ascontiguousarray(p['N']), old, a, False); up = p['uv'] * [1, -1] + [0, 1]; T, s = tangents(p['V'], p['N'], up, F); fill(px(p), F, np.c_[p['N'], T, s], new, b, False)
+        layers(px(p), p['F'], np.ascontiguousarray(p['V']).astype(float), first, c, twice); fill(px(p), p['F'], np.ascontiguousarray(p['N']), old, a, False); up = p['uv'] * [1, -1] + [0, 1]; T, s = tangents(p['V'], p['N'], up, F); fill(px(p), F, np.c_[p['N'], T, s], new, b, False)
     n = new[..., :3]; n = n / np.linalg.norm(n, axis=-1, keepdims=True).clip(1e-9); t = new[..., 3:6]; o = old / np.linalg.norm(old, axis=-1, keepdims=True).clip(1e-9); c = np.cross(n, t) * np.sign(new[..., 6:]); m = np.stack([(o * t).sum(-1), (o * c).sum(-1), (o * n).sum(-1)], -1)
-    bad = (a == 0) | (b == 0) | (m[..., 2] < .35); m[bad] = [0, 0, 1]; m /= np.linalg.norm(m, axis=-1, keepdims=True); return Image.fromarray(((m * .5 + .5) * 255 + .5).astype('u1'))
+    bad = (a == 0) | (b == 0) | (binary_dilation(twice > 0, iterations=2)) | (m[..., 2] < .35); m[bad] = [0, 0, 1]; m /= np.linalg.norm(m, axis=-1, keepdims=True); return Image.fromarray(((m * .5 + .5) * 255 + .5).astype('u1'))
 
 
-def gloss(parts, size):
-    """Metal in red, smoothness in alpha, as Unity's Standard shader reads them"""
-    W, H = size; o = np.zeros((H, W, 2)); hit = np.zeros((H, W), 'u1')
+def gloss(parts, size, base):
+    """Metal in red, smoothness in alpha, as Unity's Standard shader reads them. Green: how far the light of the sky is kept out (our shader only). It is nought but inside the mouth, where dark means deep; without it the wet tongue mirrors the sky and turns blue."""
+    W, H = size; o = np.zeros((H, W, 2)); hit = np.zeros((H, W), 'u1'); shut = np.zeros((H, W))
     for p in parts:
         m = p['mat']; v = [m['metal'], 1. - m['rough']]
-        if p.get('flat'): l, u, r, b = np.round(p['spot'] * [W, H, W, H]).astype(int); o[u:b, l:r] = v; hit[u:b, l:r] = 1; continue
+        if p.get('flat'): l, u, r, b = np.round(p['spot'] * [W, H, W, H]).astype(int); o[u:b, l:r] = v; hit[u:b, l:r] = 1; shut[u:b, l:r] = (1 - (to_linear(np.asarray(base.convert('RGB').resize((W, H), Image.BOX))[u:b, l:r] / 255.).mean(2) - .03) / .3).clip(0, .95) if m.get('inside') else 0; continue
         fill(p['uv'] * [W, H], p['F'], np.tile(v, (len(p['V']), 1)).astype(float), o, hit, False)
     from scipy.ndimage import distance_transform_edt
     if not hit.all(): _, (i, j) = distance_transform_edt(hit == 0, return_indices=True); o = o[i, j]
-    a = np.zeros((H, W, 4)); a[..., 0] = o[..., 0]; a[..., 3] = o[..., 1]; return Image.fromarray((a * 255 + .5).astype('u1'))
+    a = np.zeros((H, W, 4)); a[..., 0] = o[..., 0]; a[..., 1] = shut; a[..., 3] = o[..., 1]; return Image.fromarray((a * 255 + .5).astype('u1'))
