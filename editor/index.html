@@ -116,6 +116,7 @@ dialog form input{flex:1 1 180px;width:auto}
  <p id="load" role="status">顔と頭蓋骨を読み込んでいます…</p></div>
  <div class="tools">
   <div id="modes"><button id="m-skin" aria-pressed="true">皮膚</button><button id="m-xray" aria-pressed="false">透かし</button><button id="m-muscle" aria-pressed="false">筋肉</button><button id="m-bone" aria-pressed="false">骨</button></div>
+  <div><button id="toon" aria-pressed="false">アニメ調</button></div>
   <div id="views"></div>
   <div><button id="hair" aria-pressed="true">髪</button><button id="before" aria-pressed="false">元の顔（押す間）</button></div>
   <div><button id="pics" aria-pressed="false">参考画像</button></div>
@@ -134,6 +135,7 @@ import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import * as speech from './speech.js';
+import {cel, outline, setToon, evenSkin, core} from './toon.js';
 const $ = id => document.getElementById(id), el = (t, p = {}, ...c) => { const e = Object.assign(document.createElement(t), p); e.append(...c); return e; };
 const still = matchMedia('(prefers-reduced-motion:reduce)').matches, press = (b, on) => b.setAttribute('aria-pressed', on);
 const KEY = 'face-editor-draft', MID = 1558;            // MID: height shown at the origin, mm
@@ -173,7 +175,7 @@ const place = (az, elv = 0) => { const a = az * Math.PI / 180, e = elv * Math.PI
   for (const c of [persp, ortho]) { c.position.set(Math.sin(a) * Math.cos(e) * d, Math.sin(e) * d, Math.cos(a) * Math.cos(e) * d); c.lookAt(0, 0, 0); } ortho.zoom = 1; ortho.updateProjectionMatrix(); ctl.update(); draw(); };
 size(); place(24);
 
-let D, mesh = {}, pos, base, hard, soft, U, lim, own, tint, S = {}, val = {}, part = 'look', at = null, mode = 'skin', hairOn = true, uv0, peek = false, eff = {}, look, tint0, eyes, cast = [];
+let D, mesh = {}, pos, base, hard, soft, U, lim, own, tint, S = {}, val = {}, part = 'look', at = null, mode = 'skin', hairOn = true, toonOn = false, uv0, peek = false, eff = {}, look, tint0, eyes, cast = [];
 // a picture of the skin: laid over the painted colours, with part of its own light kept
 const film = {pic: {value: new THREE.DataTexture(new Uint8Array(4), 1, 1)}, on: {value: 0}, flat: {value: .72}};
 // the screen's tone curve darkens and saturates a little; pictures are lifted beforehand, so that they come out as they are
@@ -192,8 +194,8 @@ vec3 drawn(vec3 c) { float t = vLid.x, u = vLid.y, d = vLid.z, e = 0., q = clamp
   if (inkC.x > .01) a = max(a, .9 * (1. - smoothstep(inkC.x * q - e, inkC.x * q + e, d)) * smoothstep(-1.8, -1., d) * smoothstep(.12, .5, t) * (1. - smoothstep(1., 1.02, t)));
   return mix(c, inkLn, a); }\n`;
 const painted = m => { m.onBeforeCompile = q => { q.uniforms.pic = film.pic; q.uniforms.picOn = film.on; q.uniforms.picFlat = film.flat; Object.assign(q.uniforms, ink);
-    q.vertexShader = 'attribute vec2 place; attribute float cover; attribute vec3 lid; varying vec2 vPlace; varying float vCover; varying vec3 vLid;\n' + q.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\nvPlace = place; vCover = cover; vLid = lid;');
-    q.fragmentShader = LIFT + INK + 'uniform sampler2D pic; uniform float picOn, picFlat; varying vec2 vPlace; varying float vCover;\n' + q.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\nif (picOn > 0.) diffuseColor.rgb = mix(diffuseColor.rgb, texture2D(pic, vPlace).rgb, vCover); diffuseColor.rgb = drawn(diffuseColor.rgb); vec3 own = diffuseColor.rgb;')
+    q.vertexShader = 'attribute vec2 place; attribute float cover; attribute vec3 lid; attribute vec2 keep; varying vec2 vPlace; varying float vCover; varying vec2 vKeep; varying vec3 vLid;\n' + q.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\nvPlace = place; vCover = cover; vLid = lid; vKeep = keep;');
+    q.fragmentShader = LIFT + INK + 'uniform sampler2D pic; uniform float picOn, picFlat; varying vec2 vPlace; varying float vCover; varying vec2 vKeep;\n' + q.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\nif (picOn > 0.) diffuseColor.rgb = mix(diffuseColor.rgb, texture2D(pic, vPlace).rgb, vCover); diffuseColor.rgb = drawn(diffuseColor.rgb); vec3 own = diffuseColor.rgb;')
       .replace('#include <opaque_fragment>', 'outgoingLight = mix(outgoingLight, lift(own), picOn * picFlat);\n#include <opaque_fragment>'); }; return m; };
 // hair with its light already in the picture: a share of the scene's light on top
 // dyeing keeps the light and dark of the picture and replaces its colour; w is the share of the dye, l the brightness that takes the pure colour
@@ -201,6 +203,9 @@ const pictured = (m, dye) => { m.onBeforeCompile = q => { q.uniforms.dye = dye; 
 const std = o => new THREE.MeshStandardMaterial(o);
 // the inside of the mouth: no glints from lamps that stand behind the head
 const matt = m => { m.onBeforeCompile = q => { q.fragmentShader = q.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight -= .92 * totalSpecular;\n#include <opaque_fragment>'); }; return m; };
+// for the anime look: x = lips, whose picture stays; y = around the brows, where dark patches are brows and not shade
+const keeping = () => { const f = mesh.face, b = mesh.brow, o = new Float32Array(f.m * 2), B = []; for (let i = b.a; i < b.a + b.m; i++) B.push(base[i * 3], base[i * 3 + 1]);
+  for (let i = 0; i < f.m; i++) { o[i * 2] = D.tone[i * 2] / 255; const j = (f.a + i) * 3, x = base[j], y = base[j + 1]; if (base[j + 2] < 15 || y < 0 || y > 70) continue; let m = 1e9; for (let k = 0; k < B.length; k += 2) m = Math.min(m, (B[k] - x) ** 2 + (B[k + 1] - y) ** 2); o[i * 2 + 1] = 1 - ramp(3, 8, Math.sqrt(m)); } return new THREE.BufferAttribute(o, 2); };
 const boot = async () => {
   D = await load();
   const p0 = D.get('pos'), n = p0.length / 3; base = new Float32Array(n * 3);
@@ -218,14 +223,15 @@ const boot = async () => {
   const C = a => new THREE.Color().setRGB(...a);
   const mats = {skull: std({color: 0xe6d9b8, roughness: .62, side: 2}), face: painted(std({vertexColors: true, roughness: .55})), eye: moist(std({map: eyes, roughness: .5})), brow: std({color: C(D.mats.brow), roughness: .8, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -900}),
     lash: std({color: C(D.mats.lash), roughness: .6, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -300}), hair: std({vertexColors: true, roughness: .5}), circlet: std({color: C(D.mats.steel), roughness: .28, metalness: 1}), muscle: std({vertexColors: true, roughness: .5}), mouth: std({vertexColors: true, roughness: .35, side: 2, envMapIntensity: .6}), lining: matt(std({vertexColors: true, roughness: .7, side: 2, envMapIntensity: .25}))};
+  const EXPO = R.toneMappingExposure; for (const [k, kind] of Object.entries({face: 'skin', eye: 'eye', brow: 'line', lash: 'line', hair: 'hair', circlet: 'cloth', mouth: 'eye', lining: 'eye'})) cel(mats[k], kind, EXPO); core.value.set(0, 12, -8, 118);      // for the button アニメ調 (toon.js)
   const tri = D.get('tri');
   for (const s of D.segs) { const [a, m] = s.v, g = new THREE.BufferGeometry(), f = tri.slice(s.f[0], s.f[0] + s.f[1]); for (let i = 0; i < f.length; i++) f[i] -= a;
     const at = (x, k) => new THREE.BufferAttribute(x.subarray(a * k, (a + m) * k), k), q = D.cloth[s.mat];
     g.setIndex(new THREE.BufferAttribute(f, 1)); g.setAttribute('position', at(pos, 3)); g.setAttribute('color', at(col, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv0.slice(a * 2, (a + m) * 2), 2));
-    const o = new THREE.Mesh(g, s.name === 'cloth' ? mats['c_' + s.mat] ??= std({color: q.color, metalness: q.metal, roughness: q.rough}) : s.id ? mats.muscle.clone() : mats[s.name]); o.castShadow = !['brow', 'skull', 'cloth', 'muscle', 'lining'].includes(s.name); o.receiveShadow = true; o.frustumCulled = false; scene.add(o);
+    const o = new THREE.Mesh(g, s.name === 'cloth' ? mats['c_' + s.mat] ??= cel(std({color: q.color, metalness: q.metal, roughness: q.rough}), 'cloth', EXPO) : s.id ? mats.muscle.clone() : mats[s.name]); o.castShadow = !['brow', 'skull', 'cloth', 'muscle', 'lining'].includes(s.name); o.receiveShadow = true; o.frustumCulled = false; scene.add(o); if (['face', 'hair', 'cloth', 'circlet'].includes(s.name)) outline(o, {exposure: EXPO});
     cast.push(Object.assign(o, {a, m, seg: s})); if (s.id) (mesh.muscles ??= {})[s.id] = o; else if (!['hair', 'cloth'].includes(s.name)) mesh[s.name] = o; shade(o); }
-  { const o = mesh.face, m = D.get('map'), c = D.get('cover'); o.geometry.setAttribute('place', new THREE.BufferAttribute(m, 2, true)); o.geometry.setAttribute('cover', new THREE.BufferAttribute(c, 1, true)); o.geometry.setAttribute('lid', new THREE.BufferAttribute(Float32Array.from(D.get('lid'), v => v / 100), 3));
-    D.root = D.get('root'); D.rootw = D.get('rootw'); const h = mesh.hairs = new THREE.Mesh(new THREE.BufferGeometry(), mats.hairs = std({color: 0x1a1210, roughness: .55, side: 2, vertexColors: true})); h.frustumCulled = false; h.receiveShadow = true; scene.add(h); }
+  { const o = mesh.face, m = D.get('map'), c = D.get('cover'); o.geometry.setAttribute('place', new THREE.BufferAttribute(m, 2, true)); o.geometry.setAttribute('cover', new THREE.BufferAttribute(c, 1, true)); o.geometry.setAttribute('keep', keeping()); o.geometry.setAttribute('lid', new THREE.BufferAttribute(Float32Array.from(D.get('lid'), v => v / 100), 3));
+    D.root = D.get('root'); D.rootw = D.get('rootw'); const h = mesh.hairs = new THREE.Mesh(new THREE.BufferGeometry(), mats.hairs = cel(std({color: 0x1a1210, roughness: .55, side: 2, vertexColors: true}), 'line', EXPO)); h.frustumCulled = false; h.receiveShadow = true; scene.add(h); }
   mesh.mats = mats; tint0 = col.slice(); tint = col.slice();
   for (const k of ['front', 'side']) { const [a, b, c, d] = D.ref, t = await new THREE.TextureLoader().loadAsync(k + '.jpg'); t.colorSpace = THREE.SRGBColorSpace;
     const o = new THREE.Mesh(new THREE.PlaneGeometry(b - a, d - c), new THREE.MeshBasicMaterial({map: t, transparent: true, depthTest: false, depthWrite: false, toneMapped: false}));
@@ -233,7 +239,7 @@ const boot = async () => {
   look = full(); ui(); wear(); pictures(); $('load').remove();
   let d = null; try { d = JSON.parse(localStorage.getItem(KEY) || localStorage.getItem('knight-face-draft')); } catch {}
   if (d) open(d); last = JSON.stringify(now()); marks();
-  window.faceEditor = {speech, say, hush, mouthing, film, film_, wig_, wigged, wear_, dressed, ink, drawn: LIFT + INK, lined, hairy, set, open, now, cast, eff, val, place, select, setMode, persp, ctl, S, D, draw, pos: () => pos, base: () => base, THREE, scene, R, rig, mesh, MID}; draw();
+  window.faceEditor = {toon, speech, say, hush, mouthing, film, film_, wig_, wigged, wear_, dressed, ink, drawn: LIFT + INK, lined, hairy, set, open, now, cast, eff, val, place, select, setMode, persp, ctl, S, D, draw, pos: () => pos, base: () => base, THREE, scene, R, rig, mesh, MID}; draw();
 };
 
 // ---------------------------------------------------------------- the skeleton at work
@@ -271,7 +277,7 @@ const unpack = async (k, kind, fits) => { const b = await (await fetch(k)).array
   const g = new THREE.BufferGeometry(), map = Object.assign(new THREE.Texture(im), {colorSpace: THREE.SRGBColorSpace, anisotropy: 8, flipY: false, needsUpdate: true}); g.setAttribute('position', new THREE.BufferAttribute(rest.slice(), 3)); g.setAttribute('uv', new THREE.BufferAttribute(get('uv'), 2, true)); g.setIndex(new THREE.BufferAttribute(get('tri'), 1)); return {x, g, map, rest, on, w}; };
 const wig_ = async () => { const k = look.wig; if (k && !look.plain && !wigs[k]) { try { const {x, g, map, rest, on, w} = await once(k, () => unpack(k, 'hair', x => x.skin === mesh.face.m)); if (!wigs[k]) {
       // first the dense hair, then its thin edges over whatever lies behind
-      const dye = {value: {c: new THREE.Color(), w: 0, l: Math.max(.002, x.tone[0] * .2126 + x.tone[1] * .7152 + x.tone[2] * .0722)}}, o = new THREE.Mesh(g, pictured(std({map, roughness: .85, envMapIntensity: .4, side: 2, alphaTest: .62, alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor}), dye)), soft = new THREE.Mesh(g, pictured(std({map, roughness: .85, envMapIntensity: .4, side: 2, alphaTest: .02, transparent: true, depthWrite: false, depthFunc: THREE.LessDepth}), dye)); soft.frustumCulled = o.frustumCulled = false; soft.renderOrder = 2; soft.receiveShadow = true; o.add(soft); o.soft = soft; o.castShadow = o.receiveShadow = true; o.visible = false; scene.add(o); wigs[k] = Object.assign(o, {rest, on, w, dye: dye.value}); } } catch (e) { console.warn('no hair', k, e.message); return; } }
+      const dye = {value: {c: new THREE.Color(), w: 0, l: Math.max(.002, x.tone[0] * .2126 + x.tone[1] * .7152 + x.tone[2] * .0722)}}, o = new THREE.Mesh(g, cel(pictured(std({map, roughness: .85, envMapIntensity: .4, side: 2, alphaTest: .62, alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor}), dye), 'strands', R.toneMappingExposure)), soft = new THREE.Mesh(g, cel(pictured(std({map, roughness: .85, envMapIntensity: .4, side: 2, alphaTest: .02, transparent: true, depthWrite: false, depthFunc: THREE.LessDepth}), dye), 'strands', R.toneMappingExposure)); soft.frustumCulled = o.frustumCulled = false; soft.renderOrder = 2; soft.receiveShadow = true; o.add(soft); o.soft = soft; o.castShadow = o.receiveShadow = true; o.visible = false; scene.add(o); outline(o, {exposure: R.toneMappingExposure, back: 9}); wigs[k] = Object.assign(o, {rest, on, w, dye: dye.value}); } } catch (e) { console.warn('no hair', k, e.message); return; } }
   if (k === look.wig) { hang(); show(); dye('hair'); } };
 const hang = () => { const o = wigged(); if (!o) return; const f = mesh.face.a * 3, m = mesh.face.m * 3, d = new Float32Array(m); for (let i = 0; i < m; i++) d[i] = pos[f + i] - base[f + i]; follow(o, d); };
 const follow = (o, d) => { const {rest, on, w} = o, a = o.geometry.attributes.position, p = a.array;
@@ -280,7 +286,7 @@ const follow = (o, d) => { const {rest, on, w} = o, a = o.geometry.attributes.po
 const dresses = {}, dressed = () => look?.wear && !look.stock ? dresses[look.wear] : null, bust = () => cast.filter(o => o.seg.name === 'cloth' && o.seg.outfit === 'shirt');
 const metal = m => { m.onBeforeCompile = q => { q.fragmentShader = LIFT + 'float steel;\n' + q.fragmentShader.replace('#include <map_fragment>', 'vec4 drawnOn = texture2D(map, vMapUv); steel = drawnOn.a; diffuseColor.rgb = drawnOn.rgb;').replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(.92, .34, steel);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = steel * .9;')
     .replace('#include <opaque_fragment>', 'outgoingLight = mix(outgoingLight, lift(diffuseColor.rgb), mix(.72, .62, steel));\n#include <opaque_fragment>'); }; return m; };
-const wear_ = async () => { const k = look.wear; if (k && !look.stock && !dresses[k]) { try { const {g, map, rest, on, w} = await once(k, () => unpack(k, 'wear', x => x.bust === bust().reduce((n, o) => n + o.m, 0))); if (!dresses[k]) { const o = new THREE.Mesh(g, metal(std({map, side: 2}))); o.frustumCulled = false; o.castShadow = o.receiveShadow = true; o.visible = false; scene.add(o); dresses[k] = Object.assign(o, {rest, on, w}); } } catch (e) { console.warn('no clothes', k, e.message); return; } }
+const wear_ = async () => { const k = look.wear; if (k && !look.stock && !dresses[k]) { try { const {g, map, rest, on, w} = await once(k, () => unpack(k, 'wear', x => x.bust === bust().reduce((n, o) => n + o.m, 0))); if (!dresses[k]) { const o = new THREE.Mesh(g, cel(metal(std({map, side: 2})), 'cloth', R.toneMappingExposure)); o.frustumCulled = false; o.castShadow = o.receiveShadow = true; o.visible = false; scene.add(o); outline(o, {exposure: R.toneMappingExposure}); dresses[k] = Object.assign(o, {rest, on, w}); } } catch (e) { console.warn('no clothes', k, e.message); return; } }
   if (k === look.wear && dressed()) { solve(segs()); drape(); show(); } };
 const drape = () => { const o = dressed(); if (!o) return; const l = bust(), d = new Float32Array(l.reduce((n, o) => n + o.m * 3, 0)); let n = 0; for (const b of l) for (let i = b.a * 3; i < (b.a + b.m) * 3; i++) d[n++] = pos[i] - base[i]; follow(o, d); };
 // ---- lashes: single hairs that grow from the skin along the lids, so they go wherever the lids go
@@ -330,8 +336,9 @@ const film_ = async () => { const k = look.skin; if (k && !look.bare && !skins[k
     const n = 1024, c = el('canvas', {width: n, height: n}), x = c.getContext('2d', {willReadFrequently: true}); x.drawImage(i, 0, 0, n, n); const d = x.getImageData(0, 0, n, n).data, m = D.get('map'), v = new Float32Array(m.length / 2 * 3), t = new THREE.Color();
     for (let j = 0; j < m.length / 2; j++) { const q = (Math.min(n - 1, (1 - m[j * 2 + 1] / 65535) * n | 0) * n + Math.min(n - 1, m[j * 2] / 65535 * n | 0)) * 4; t.setRGB(d[q] / 255, d[q + 1] / 255, d[q + 2] / 255, THREE.SRGBColorSpace); t.toArray(v, j * 3); }
     skins[k] = {v, map: Object.assign(new THREE.Texture(i), {colorSpace: THREE.SRGBColorSpace, anisotropy: 8, needsUpdate: true})}; }
-  if (k === look.skin) { const p = paper(); film.on.value = p ? 1 : 0; if (p) film.pic.value = p.map; show(); dye('skin'); dye('iris'); } };
+  if (k === look.skin) { const p = paper(); film.on.value = p ? 1 : 0; if (p) { film.pic.value = p.map; evenSkin(mesh.face.material, p.map.image, front()); } show(); dye('skin'); dye('iris'); } };
 // a wider or narrower pupil: the picture is drawn out from, or in towards, its middle
+const front = () => { const o = mesh.face, {place: {array: p}, cover: {array: c}} = o.geometry.attributes, uv = []; for (let i = 0; i < o.m; i++) if (c[i] > 250 && base[(o.a + i) * 3 + 2] > 20 && base[(o.a + i) * 3 + 1] > -90) uv.push(p[i * 2] / 65535, 1 - p[i * 2 + 1] / 65535); return uv; };      // where the picture shows the front of the face
 const swell = () => { const p = amt('pupil'); if (!p) return; const w = eyes.A.width, h = eyes.A.height, kx = 112 / w, ky = 42 / h, r0 = 6, rx = Math.ceil(r0 / kx), ry = Math.ceil(r0 / ky); for (const [u, v] of D.iris) { const cx = u * w, cy = (1 - v) * h, X = Math.round(cx) - rx, Y = Math.round(cy) - ry, a = eyes.x.getImageData(X, Y, rx * 2, ry * 2), o = new ImageData(rx * 2, ry * 2);
     for (let j = 0; j < ry * 2; j++) for (let i = 0; i < rx * 2; i++) { const dx = X + i + .5 - cx, dy = Y + j + .5 - cy, r = Math.hypot(dx * kx, dy * ky) / r0, f = r < 1 ? 1 / (1 + p * (1 - r) ** 1.5 * 1.2) : 1, gx = cx + dx * f - X - .5, gy = cy + dy * f - Y - .5, x0 = Math.min(rx * 2 - 2, Math.max(0, Math.floor(gx))), y0 = Math.min(ry * 2 - 2, Math.max(0, Math.floor(gy))), fx = Math.min(1, Math.max(0, gx - x0)), fy = Math.min(1, Math.max(0, gy - y0)), q = (y0 * rx * 2 + x0) * 4, z = (j * rx * 2 + i) * 4;
       for (let c = 0; c < 4; c++) o.data[z + c] = (a.data[q + c] * (1 - fx) + a.data[q + 4 + c] * fx) * (1 - fy) + (a.data[q + rx * 8 + c] * (1 - fx) + a.data[q + rx * 8 + 4 + c] * fx) * fy; } eyes.x.putImageData(o, X, Y); } };
@@ -416,12 +423,13 @@ const glow = (s, whole) => { if (!tint) return; flex(s); const red = [.75, .06, 
     for (let i = 0; i < o.m; i++) for (let c = 0; c < 3; c++) g.array[i * 3 + c] = tint[(o.a + i) * 3 + c] * (1 - w[i]) + red[c] * w[i]; g.needsUpdate = true; draw(); };
 const setMode = m => { mode = m; for (const k of ['skin', 'xray', 'muscle', 'bone']) press($('m-' + k), k === m); show(); flex(); };
 const show = () => { const x = mode === 'xray' || mode === 'muscle', f = mesh.face.material; mesh.skull.visible = mode !== 'skin'; mesh.face.visible = mode !== 'bone'; f.transparent = x; f.opacity = mode === 'muscle' ? .2 : x ? .42 : 1; for (const k in mesh.muscles) mesh.muscles[k].visible = mode === 'muscle'; f.depthWrite = !x; f.needsUpdate = true; mesh.face.castShadow = !x; mesh.face.renderOrder = x ? 5 : 0; mesh.skull.castShadow = mode !== 'skin';
-  for (const k of ['eye', 'brow', 'lash']) mesh[k].visible = mode !== 'bone'; mesh.lash.visible &&= lined(); strands(); if (paper()) mesh.brow.visible = false; mesh.mouth.visible = mesh.lining.visible = mode === 'skin'; for (const o of cast) { const n = o.seg.name; if (n === 'hair' || n === 'circlet') o.visible = hairOn && mode === 'skin' && worn(o); else if (n === 'cloth') o.visible = worn(o); } for (const k in dresses) dresses[k].visible = dresses[k] === dressed(); for (const k in wigs) { wigs[k].visible = hairOn && mode === 'skin' && wigs[k] === wigged(); wigs[k].castShadow = !paper(); } press($('hair'), hairOn && mode === 'skin'); $('hair').disabled = mode !== 'skin'; draw(); };
+  for (const k of ['eye', 'brow', 'lash']) mesh[k].visible = mode !== 'bone'; mesh.lash.visible &&= lined(); strands(); if (paper()) mesh.brow.visible = false; mesh.mouth.visible = mesh.lining.visible = mode === 'skin'; for (const o of cast) { const n = o.seg.name; if (n === 'hair' || n === 'circlet') o.visible = hairOn && mode === 'skin' && worn(o); else if (n === 'cloth') o.visible = worn(o); } for (const k in dresses) dresses[k].visible = dresses[k] === dressed(); for (const k in wigs) { wigs[k].visible = hairOn && mode === 'skin' && wigs[k] === wigged(); wigs[k].castShadow = !paper(); } press($('hair'), hairOn && mode === 'skin'); $('hair').disabled = mode !== 'skin'; setToon(toonOn && mode === 'skin'); press($('toon'), toonOn && mode === 'skin'); $('toon').disabled = mode !== 'skin'; draw(); };
+const toon = v => { toonOn = v; show(); };
 const ui = () => {
   for (const [k, name] of D.parts.flatMap(p => p[0] === 'expr' ? [p, ['say', '話す']] : [p])) { const b = el('button', {id: 'p-' + k, type: 'button', textContent: name}); b.onclick = () => select(k); $('parts').append(b); }
   VIEWS.forEach(([n, a, e], i) => { const b = el('button', {id: 'v' + i, type: 'button', textContent: n}); b.onclick = () => place(a, e); $('views').append(b); });
   for (const k of ['skin', 'xray', 'muscle', 'bone']) $('m-' + k).onclick = () => setMode(k);
-  $('hair').onclick = () => { hairOn = !hairOn; show(); };
+  $('hair').onclick = () => { hairOn = !hairOn; show(); }; $('toon').onclick = () => toon(!toonOn);
   const pk = on => { if (peek === on) return; peek = on; press($('before'), on); solve(segs()); iris(); dye('iris'); makeup(); };
   $('before').onpointerdown = () => pk(true); for (const e of ['pointerup', 'pointerleave', 'pointercancel', 'blur', 'keyup']) $('before').addEventListener(e, () => pk(false)); $('before').onkeydown = e => { if (e.key === ' ' || e.key === 'Enter') pk(true); };
   $('undo').onclick = () => step(past, next); $('redo').onclick = () => step(next, past); $('zero').onclick = () => { set({}); if (part === 'look') select(part); commit(); };

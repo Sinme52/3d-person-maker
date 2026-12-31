@@ -41,13 +41,14 @@
 - **AIで使う**：`.claude/skills/3d-person-maker/` のスキルを使うと、参考画像からAIが値を決め、この画面で続きを直せる形で保存します。[`docs/skill_example.jpg`](docs/skill_example.jpg) は、重装の騎士の絵に合わせた例です（左から参考・モデル・重ね合わせ、下段は6方向）。
 - **三面図と深度図**：スキルは、もらった絵に三面図がなければ画像生成で作り、髪が顔を隠しているときは髪を外した絵も画像生成で作り（[`docs/no_hair_example.jpg`](docs/no_hair_example.jpg)）、そこから正面・横・背面の深度図（mm単位）を作ります（`scripts/views.py`）。深度図の面とあごの輪郭に合うように、スライダーの値を自動で決めます（`face.mjs fit`、比較は [`docs/depth_fit_example.jpg`](docs/depth_fit_example.jpg)、あごの線は [`docs/jaw_example.jpg`](docs/jaw_example.jpg)）。[`docs/depth_example.jpg`](docs/depth_example.jpg) は重装の騎士の例です。
 - **骨格の型**：「男性らしさ」「幼さ」「年齢」は、骨と肉のスライダーをまとめて動かします（`facekit.py` の `MACROS`）。各部位の調整はその上に重なります。
+- **アニメ調**：「アニメ調」のボタンで、同じ顔の見せ方だけをアニメの絵のように切り替えます（[`docs/toon.jpg`](docs/toon.jpg)、左がオフ、右がオン）。影を段に分けて専用の色で塗り、輪郭線を付け、貼った絵の細かい陰影やしわを消します。形・値・保存・GLB書き出しは変わりません。「皮膚」の画面だけで使えます。
 - **参考画像**：手持ちの画像を顔の横に並べられます。画像は開いているブラウザの中だけに保存され、送信されません。
 
 ## フォルダ
 
 | 場所 | 内容 |
 |---|---|
-| `editor/` | ブラウザの画面。`index.html` と、読み込むデータ（`face.glb`、目の画像、騎士の三面図） |
+| `editor/` | ブラウザの画面。`index.html`、話す言葉の `speech.js`、アニメ調の描き方の `toon.js` と、読み込むデータ（`face.glb`、目の画像、騎士の三面図） |
 | `model/` | 頭・骨・筋肉・髪・服・スライダーを作る Python スクリプト |
 | `.claude/skills/3d-person-maker/` | AI が参考画像から人物モデルを作るスキル |
 | `model/figure/` | 写実寄りの全身を作る Python スクリプト |
@@ -388,7 +389,7 @@ model/figure/make_suit.sh human_base_meshes_bundle.blend ゾンビ.glb reference
 
 ### 回して見るページ
 
-`model/figure/viewer/` にあります。`gzip -9 -c captain_web.glb > captain.bin` のように `captain.bin`、`pilot.bin`、`guide.bin`、`pianist.bin`、`zombie.bin` を同じ場所に置き、Webサーバー越しに開きます。人物は `viewer.js` の `CAST` で増やせます。
+`model/figure/viewer/` にあります。`gzip -9 -c captain_web.glb > captain.bin` のように `captain.bin`、`pilot.bin`、`guide.bin`、`pianist.bin`、`zombie.bin` を同じ場所に置き、Webサーバー越しに開きます。人物は `viewer.js` の `CAST` で増やせます。「表示」の「アニメ調」で、描き方を切り替えられます（`toon.js`。`editor/toon.js` と同じ中身なので、直すときは両方をそろえます）。素材の名前と描き方の対応は `viewer.js` の `KINDS`、影の色や線の強さは `toon.js` の `KIND` です。
 
 上着の人物は、腕を上げたときに袖の下側と胴の横が1本の曲線でつながるようにしています（`rig_suit.py` の `underarm`、`paint_suit.py` の `inner_sleeve`。`char.json` で値を変えられ、0で切れます）。上腕と前腕のひねりは、腕に沿った補助の骨（`upperarm_twist1`、`forearm_twist1`・`2`）へ分けるので、肘や肩の1か所に集まって布が絞られることはありません。肩先の段と二の腕の深いしわは `sleevehead` でならします（`char.json` の `folds` より浅いしわは残り、`sleevehead` を0にすると切れます）。組み立ての最後に `dents.py` が全部の動きで袖の凹みを測り、3mm（`dent`）より深いと `DENT` と知らせます。コート（`rig.py`）にも同じ直しが入っています。ドレスの人物では、肩ひもが折れないように、背中と胸の肌を上腕ではなく胴と肩に付いて動かします（`rig_gown.py`）。表情（笑顔、怒りなど）はまだ入りません。
 

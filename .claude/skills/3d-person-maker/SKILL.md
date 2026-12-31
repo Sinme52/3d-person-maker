@@ -25,7 +25,7 @@ description: 参考画像（写真・イラスト・キャラクター設定画�
 git clone --depth 1 https://github.com/Sinme52/3d-person-maker
 ```
 - 公開リポジトリなので、ふつうはそのまま取得できる。断られたら、リポジトリを追加する道具（`add_repo`）があれば使う。それもなければ、`github.com` への通信が許可されていないと本人に伝える。すでに手元にあれば `git pull` だけでよい
-- 取得したら、`<このスキル>` を `<リポジトリ>/.claude/skills/3d-person-maker` と読み替え、手順書もそこの `references/` を読む。全身は `<リポジトリ>/model/figure` と `<リポジトリ>/model/anime` を使う。手順11の `assets/editor/` は `<リポジトリ>/editor/` にあたる（置くのは `index.html`・`speech.js`・`face.glb`・`eyes_a.png`・`eyes_b.png`・`front.jpg`・`side.jpg`）
+- 取得したら、`<このスキル>` を `<リポジトリ>/.claude/skills/3d-person-maker` と読み替え、手順書もそこの `references/` を読む。全身は `<リポジトリ>/model/figure` と `<リポジトリ>/model/anime` を使う。手順11の `assets/editor/` は `<リポジトリ>/editor/` にあたる（置くのは `index.html`・`speech.js`・`toon.js`・`face.glb`・`eyes_a.png`・`eyes_b.png`・`front.jpg`・`side.jpg`）
 - 取得できないとき、フォルダに `scripts/` があれば、胸像までしか作れないと伝えて胸像を仕上げる。なければ、`github.com` への通信が要ると伝えて待つ
 
 ## 画像生成の確認（開始時に必ず行う）
@@ -181,6 +181,7 @@ face set face.json jaw_w=        # 値を消して、fit に任せる状態へ�
 6. 髪型・服・色。写実的な絵は唇 `lip` とまぶた `lid` に色を付けると急に近づく。肌が絵より白い・暗いと感じたら、`colors` の数字が一致していても見た目を優先して `skin=` で直す
 
 全スライダーの範囲と型は `face info <部位>`（`look expr muscle all head brow eye lash nose cheek mouth jaw ear`）。大きく1枚で見るなら `face view face.json --yaw 30`、比較画像を大きくするなら `face show face.json --size 1000`、複数の案や表情を並べるなら `face sheet a.json b.json --yaw 0,30`。
+アニメ調の見え方を確かめるなら `view`・`sheet` に `--toon` を付ける（エディタの「アニメ調」ボタンと同じ。形と `face.json` は変わらない）。
 目元だけを大きく見るなら `face view face.json --at eyes`（`sheet` も同じ）。
 直しては見る、を3〜4回で切り上げる。残りは人が触るところ。毎回、横でも破綻がないか見る。1か所を固定すると別の場所が無理に動くことがあるので、`fit` のあとは正面も見る。
 
@@ -255,11 +256,13 @@ FACE_PYTHON=python3 face wear face.json       # 約2分
 ### 11. 人に渡す
 使えるものを上から選ぶ。
 
-1. **claude.ai の「顔エディタ」アーティファクトがある**（アーティファクトのツールで一覧を見て探す）：`face save face.json` が出す `path` と `data` を、そのまま `db_write` の `set` で書く。`path` は新しい番号なので既存のキャラは上書きされない。ほかの保存済みキャラには触らない。`look.skin` があるときは `skin.jpg` を、`look.wig` があるときは `hair.glb` を、`look.wear` があるときは `wear.glb` を、先にその名前（`skins/….jpg`、`hairs/….glb`、`wears/….glb`）でエディタのファイルに足す（`publish_files`。ほかのファイルはそのまま残る）。エディタが古くて `face.glb` や `index.html` が `assets/editor/` と違うなら、それも一緒に更新する
+1. **claude.ai の「顔エディタ」アーティファクトがある**（アーティファクトのツールで一覧を見て探す）：`face save face.json` が出す `path` と `data` を、そのまま `db_write` の `set` で書く。`path` は新しい番号なので既存のキャラは上書きされない。ほかの保存済みキャラには触らない。`look.skin` があるときは `skin.jpg` を、`look.wig` があるときは `hair.glb` を、`look.wear` があるときは `wear.glb` を、先にその名前（`skins/….jpg`、`hairs/….glb`、`wears/….glb`）でエディタのファイルに足す（`publish_files`。ほかのファイルはそのまま残る）。エディタが古くて `face.glb`・`index.html`・`speech.js`・`toon.js` が `assets/editor/` と違うなら、それも一緒に更新する
 2. **アーティファクトは作れるが、エディタがまだない**：`assets/editor/` の中身を全部まとめて発行し（題名「顔エディタ」）、データベース機能を `faces` と `state` の2つで宣言してから 1 と同じに書く
 3. **どちらもない**：`face save face.json --store faces.json` のあと `face open --store faces.json`。本人のパソコン（このスキルと Node、`faces.json` がある場所）で動いているときだけ使える。クラウドで動いているなら画面は開けないので、比較画像と `faces.json`、必要なら GLB を渡し、続きを触るにはエディタが要ると伝える
 
 `face glb face.json` で胸像のGLBも出せる。口を動かしたい・喋らせたいと言われたら `--speech` を付ける（あいうえお・ん・英語フォニックスの口の形22種類がモーフターゲットに入る。約20MB）。`--say "こんにちは"` を付けると、その言葉を話すアニメーションも入る。漢字は読めないので、ひらがなに直して渡す。エディタでは「話す」で試せる。どちらも音は出ない。
+
+「アニメ調にして」と言われたら、エディタの「アニメ調」ボタン（オン・オフ）を案内する。変わるのは画面の見せ方だけで、GLB には入らない。アニメ調の全身やVRMが欲しいなら `references/anime.md`。
 
 `compare.jpg` を見せて、短く伝える：似せられたところ、まだ違うところ（髪型の細部など、選べるものの限界も）、奥行きが推測かどうか、エディタで続きを触る場所。「どの部位を直したいか」を1つ聞いて終える。
 

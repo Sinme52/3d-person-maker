@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."; mkdir -p "$1"; dest=$(realpath "$1"); zip="$dest/3d-per
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT; mkdir "$tmp/src"; git archive HEAD | tar x -C "$tmp/src"; src="$tmp/src"
 root="$tmp/plugin"; skill="$root/skills/3d-person-maker"; mkdir -p "$root/.claude-plugin" "$root/skills" "$skill/assets/editor"
 cp -R "$src/.claude/skills/3d-person-maker/." "$skill/"; rm -rf "$skill/evals"
-cp "$src"/editor/{index.html,speech.js,face.glb,eyes_a.png,eyes_b.png,front.jpg,side.jpg} "$skill/assets/editor/"
+cp "$src"/editor/{index.html,speech.js,toon.js,face.glb,eyes_a.png,eyes_b.png,front.jpg,side.jpg} "$skill/assets/editor/"
 cp -R "$src/model" "$src/reference" "$skill/"; rm -f "$skill"/model/pack_*.sh "$skill"/reference/knight_*
 cp "$src/LICENSE" "$src/NOTICE.md" "$root/"; cp "$src/LICENSE" "$src/NOTICE.md" "$skill/"
 cat > "$root/.claude-plugin/plugin.json" <<J
