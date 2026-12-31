@@ -28,11 +28,11 @@ const BODY = exposure => `if (toonOn > .5) { vec3 c = toonVivid(diffuseColor.rgb
   if (receiveShadow) lit = smoothstep(.35, .6, getShadow(directionalShadowMap[0], directionalLightShadows[0].shadowMapSize, directionalLightShadows[0].shadowIntensity, directionalLightShadows[0].shadowBias, directionalLightShadows[0].shadowRadius, vDirectionalShadowCoord[0]));
 #endif
   float d = dot(N, L), a = toonStep(.16, d) * lit, b = toonStep(-.34, d), up = dot(N, V), rough = roughnessFactor, metal = metalnessFactor;
-  vec3 o = mix(mix(c * toonDeep, c * toonShade, b), c, a);
+  vec3 o = mix(mix(c * toonDeep, c * toonShade, b), c * 1.06 + toonTune.z * .006, a);
   float h = pow(max(0., dot(N, normalize(L + V))), mix(120., 10., rough));
   o += (metal > .4 ? c * 1.1 + .12 : mix(c, vec3(1.), .35) * .55) * toonStep(.62, h) * a * toonTune.y * (metal > .4 ? 1. : smoothstep(.85, .5, rough));
   if (metal > .4) { float y = reflect(-V, N).y; o *= mix(.45, .95, toonStep(-.05, y)); o += c * .5 * toonStep(.45, y) * (1. - toonStep(.68, y)); }
-  o += c * .38 * toonStep(.7, 1. - up) * toonStep(.05, d) * lit * toonTune.z;
+  o += (c * .38 + .022) * toonStep(.7, 1. - up) * toonStep(.05, d) * lit * toonTune.z;
   float m = min(o.r, min(o.g, o.b)); outgoingLight = (o + (m < .04 ? sqrt(max(0., m) / 6.25) - m : .04)) / ${exposure.toFixed(4)}; }
 `;
 // kinds of surface. shade, deep: what the colour is multiplied by in the first and second step of shade; round: how far the round head lights it; gleam, rim: strength of the highlight and of the bright edge; flat: how coarse a picture gets, in its own pixels; even: how far around a point (as a power of two) its colour is evened out, and which differences in brightness and in hue are left out
@@ -40,18 +40,20 @@ const KIND = {
   skin: {shade: [.84, .62, .58], deep: [.7, .47, .46], round: .62, gleam: 0, rim: .55, flat: 5, even: [7, .3, .3]},
   hair: {shade: [.6, .53, .62], deep: [.42, .36, .46], round: 0, gleam: .9, rim: .8, flat: 4, even: [5, .16, .3]},
   strands: {shade: [.6, .53, .62], deep: [.42, .36, .46], round: .7, gleam: 0, rim: .6, flat: 5, even: [5, .06, .3]},      // hair out of a picture
-  cloth: {shade: [.62, .58, .7], deep: [.44, .41, .54], round: 0, gleam: .7, rim: .8, flat: 4, even: [4, .12, .1]},
+  cloth: {shade: [.62, .58, .7], deep: [.44, .41, .54], round: 0, gleam: .7, rim: .8, flat: 2.5, even: [4, .14, .08]},
   eye: {shade: [.8, .76, .84], deep: [.8, .76, .84], round: 0, gleam: 0, rim: 0, flat: 0},
   line: {shade: [1, 1, 1], deep: [1, 1, 1], round: 0, gleam: 0, rim: 0, flat: 0}};
 
 export const celled = m => done.has(m);
-export const cel = (m, kind, exposure = 1) => { const k = KIND[kind], was = m.onBeforeCompile, key = m.customProgramCacheKey?.() ?? '';
+// features: where the skin's picture holds brows and lips. '' everywhere, 'none' nowhere (hands), 'keep' by the attribute of that name (x and y as in toonFlat)
+export const cel = (m, kind, exposure = 1, features = '') => { const k = KIND[kind], was = m.onBeforeCompile, key = m.customProgramCacheKey?.() ?? '';
   const u = {toonOn: on, toonCore: core, toonShade: {value: new THREE.Vector3(...k.shade)}, toonDeep: {value: new THREE.Vector3(...k.deep)}, toonTune: {value: new THREE.Vector4(k.round, k.gleam, k.rim, k.flat)}, toonEven: {value: new THREE.Vector3(...k.even || [0, 0, 0])}, toonMean: {value: new THREE.Vector4(0, 0, 0, 0)}};
   m.onBeforeCompile = function (q, r) { was.call(this, q, r); Object.assign(q.uniforms, u);
+    const at = {'': 'vec2(0., 1.)', none: 'vec2(0.)', keep: 'vKeep'}[features]; if (features === 'keep') { q.vertexShader = 'attribute vec2 keep; varying vec2 vKeep;\n' + q.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nvKeep = keep;'); q.fragmentShader = 'varying vec2 vKeep;\n' + q.fragmentShader; }
     q.fragmentShader = q.fragmentShader.replace('texture2D(pic, vPlace).rgb', 'toonFlat(pic, vPlace, texture2D(pic, vPlace).rgb, vKeep)').replace('diffuseColor.rgb = drawnOn.rgb;', 'diffuseColor.rgb = toonFlat(map, vMapUv, drawnOn.rgb, vec2(0., 1.));')
-      .replace('#include <map_fragment>', '#include <map_fragment>\n#ifdef USE_MAP\nif (toonOn > .5) diffuseColor.rgb *= toonFlat(map, vMapUv, sampledDiffuseColor.rgb, vec2(0., 1.)) / max(sampledDiffuseColor.rgb, vec3(.002));\n#endif')
+      .replace('#include <map_fragment>', `#include <map_fragment>\n#ifdef USE_MAP\nif (toonOn > .5) diffuseColor.rgb *= toonFlat(map, vMapUv, sampledDiffuseColor.rgb, ${at}) / max(sampledDiffuseColor.rgb, vec3(.002));\n#endif`)
       .replace('void main() {', HEAD + 'void main() {').replace('#include <opaque_fragment>', () => BODY(exposure) + '#include <opaque_fragment>'); };
-  m.customProgramCacheKey = () => key + '|toon'; done.set(m, u); return m; };
+  m.customProgramCacheKey = () => key + '|toon' + features; done.set(m, u); return m; };
 
 // the one colour that a painted skin is evened out to: from the lighter part of what its picture shows at the points uv (pairs, 0..1, counted from the top left of the picture)
 export const evenSkin = (m, image, uv) => { const n = 256, c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d', {willReadFrequently: true}); x.drawImage(image, 0, 0, n, n); const d = x.getImageData(0, 0, n, n).data, all = [];

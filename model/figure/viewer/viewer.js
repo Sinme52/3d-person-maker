@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {cel, celled, outline, setToon, isToon, evenSkin, core} from './toon.js';
 
 window.createImageBitmap = undefined;                 // the loader then reads pictures through <img>, which strict pages allow
 const $ = id => document.getElementById(id), box = $('view'), still = matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -49,7 +50,16 @@ function see(dt) {      // turn the eyeballs after the clip has set the body; th
   const w = {look_up: Math.max(0, aim[1]) / 20 * (1 - b), look_down: Math.max(0, -aim[1]) / 25 * (1 - b), blink_half: Math.min(2 * b, 2 - 2 * b), blink: Math.max(0, 2 * b - 1)};
   for (const m of talkers) for (const n in w) if (n in m.morphTargetDictionary) m.morphTargetInfluences[m.morphTargetDictionary[n]] = w[n];
 }
-function draw() { const d = cam.position.clone().sub(orbit.target).setY(0).normalize(), s = new THREE.Vector3(d.z, 0, -d.x); key.position.set(0, 2.9, 0).addScaledVector(d, 2.2).addScaledVector(s, -1.7); rim.position.set(0, 2.2, 0).addScaledVector(d, -2).addScaledVector(s, 1.8); R.render(scene, cam); }
+// what the button アニメ調 (toon.js) makes of each material; see-through ones get no line
+const KINDS = {face_picture: 'skin', face: 'skin', skin: 'skin', hair_picture: 'strands', hair_rim: 'strands', eye: 'eye', eye_corner: 'eye', mouth: 'eye', lashes: 'line', eye_shade: 'line'};
+const inside = m => m.name.startsWith('mouth_lining');      // the lining of a coat has a material of the same name
+const soft = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, bump = (a, b, x) => soft(a, a + .15, x) * (1 - soft(b - .15, b, x));
+function drawn(m, e, lip) { const a = m.material, kind = inside(m) ? 'eye' : KINDS[a.name] || 'cloth', E = R.toneMappingExposure, g = m.geometry.attributes, face = a.name === 'face_picture';      // e: the left eye before any move; lip: how far above it the line of the lips lies, as a share of its distance from the middle
+  if (face) { const k = new Float32Array(g.position.count * 2); for (let i = 0; i < g.position.count; i++) { const x = Math.abs(g.position.getX(i)) / e.x, y = (g.position.getY(i) - e.y) / e.x; if (g.normal.getZ(i) > 0) { k[i * 2] = .85 * (1 - soft(.6, 1, Math.hypot(x / .85, (y - lip) / .3))); k[i * 2 + 1] = bump(.2, 2.1, x) * bump(.18, 1.2, y); } } m.geometry.setAttribute('keep', new THREE.BufferAttribute(k, 2)); }      // brows and mouth
+  if (!celled(a)) { cel(a, kind, E, face ? 'keep' : a.name === 'skin' ? 'none' : ''); if (kind === 'skin' && a.map) { const uv = []; for (let i = 0; i < g.uv.count; i += 3) if (!face || g.normal.getZ(i) > .5) uv.push(g.uv.getX(i), g.uv.getY(i)); evenSkin(a, a.map.image, uv); } }
+  if (!a.transparent && kind !== 'eye' && kind !== 'line') outline(m, {exposure: E, back: kind === 'strands' ? .009 : .003}); }
+function draw() { if (isToon()) { eyes.head.updateWorldMatrix(true, false); const s = eyes.L.position; V.set(0, s.y + .01, s.z - .075); eyes.head.localToWorld(V); core.value.set(V.x, V.y, V.z, .118); }
+  const d = cam.position.clone().sub(orbit.target).setY(0).normalize(), s = new THREE.Vector3(d.z, 0, -d.x); key.position.set(0, 2.9, 0).addScaledVector(d, 2.2).addScaledVector(s, -1.7); rim.position.set(0, 2.2, 0).addScaledVector(d, -2).addScaledVector(s, 1.8); R.render(scene, cam); }
 async function read(url, total) {
   const r = await fetch(url); if (!r.ok) throw Error(r.status); const parts = []; let n = 0; const s = r.body.getReader();
   for (;;) { const {done, value} = await s.read(); if (done) break; parts.push(value); n += value.length; $('bar').value = Math.min(1, n / total); $('note').textContent = `読み込んでいます(${(n / 1e6).toFixed(1)} MB)`; }
@@ -59,6 +69,7 @@ async function read(url, total) {
 async function load(n) {
   const c = CAST[n], g = await new GLTFLoader().parseAsync(await read(c.file, c.size), ''), o = {scene: g.scene, clips: {}, talkers: [], mixer: new THREE.AnimationMixer(g.scene), eyes: {L: g.scene.getObjectByName('eyeL'), R: g.scene.getObjectByName('eyeR'), head: g.scene.getObjectByName('head').isBone ? g.scene.getObjectByName('head') : g.scene.getObjectByName('eyeL').parent}};
   g.scene.traverse(m => { if (!m.isMesh) return; m.frustumCulled = false; m.receiveShadow = m.name !== 'eye_shade'; m.castShadow = m.receiveShadow && m.name !== 'eye_corners' && !m.material.transparent; if (m.morphTargetDictionary) o.talkers.push(m); if (m.material.map) m.material.map.anisotropy = 8; });
+  const meshes = []; g.scene.traverse(m => { if (m.isMesh) meshes.push(m); }); g.scene.updateMatrixWorld(true); const e = o.eyes.L.getWorldPosition(new THREE.Vector3()); let lip = -2.1, z = -1e9; for (const m of meshes) if (inside(m)) { const p = m.geometry.attributes.position; for (let i = 0; i < p.count; i++) if (Math.abs(p.getX(i)) < .006 && p.getZ(i) > z) { z = p.getZ(i); lip = (p.getY(i) - e.y) / e.x; } } for (const m of meshes) drawn(m, e, lip);
   for (const a of g.animations) o.clips[a.name] = a;
   o.bones = new THREE.SkeletonHelper(g.scene); o.bones.material.depthTest = false; o.bones.material.color.set('#b8172c'); o.bones.material.vertexColors = false; scene.add(g.scene, o.bones); return o;
 }
@@ -73,9 +84,9 @@ try {
   const asked = decodeURIComponent(location.hash.slice(1).split('-')[0]), first = CAST[asked] ? asked : Object.keys(CAST)[0]; let busy = false; size(); await meet(first);
   group('cast', Object.keys(CAST), async n => { if (busy || n === who) return; busy = true; try { await meet(n); } catch (e) { failed(e); } busy = false; }, n => who === n);
   group('mouths', Object.keys(MOUTHS), n => mouth = n, n => mouth === n); group('feels', Object.keys(FEELS), n => feel = n, n => feel === n); group('gazes', Object.keys(GAZES), n => { gaze = n; dartAt = 0; }, n => gaze === n); group('views', Object.keys(VIEWS), look, n => view === n);
-  group('extra', ['骨', '回し続ける'], n => n === '骨' ? bones.visible = boned = !boned : turn = !turn, n => n === '骨' ? boned : turn);
+  group('extra', ['アニメ調', '骨', '回し続ける'], n => n === 'アニメ調' ? setToon(!isToon()) : n === '骨' ? bones.visible = boned = !boned : turn = !turn, n => n === 'アニメ調' ? isToon() : n === '骨' ? boned : turn);
   mark(); addEventListener('resize', size); new ResizeObserver(size).observe(box); orbit.addEventListener('start', () => { view = ''; mark(); });
   let last = performance.now(); const loop = n => { const dt = Math.min(.05, (n - last) / 1000); last = n; step(dt); orbit.autoRotate = turn && !still; orbit.autoRotateSpeed = 2.4; orbit.update(); draw(); requestAnimationFrame(loop); };
-  window.figure = {feel: n => { feel = n; mark(); for (let i = 0; i < 60; i++) step(.02); }, scene, cam, orbit, play, meet, look, step, draw, size, gaze: n => { gaze = n; mark(); for (let i = 0; i < 30; i++) see(.02); }, set: (m, k) => { mouth = m; mark(); for (let i = 0; i < 40; i++) step(.02); }, at: (n, s) => { move = n; mixer.stopAllAction(); action = clips[MOVES[n]] && mixer.clipAction(clips[MOVES[n]]); if (action) { action.reset().play(); clip(0); action.time = s; clip(0); } }};
+  window.figure = {toon: v => { setToon(v); mark(); }, feel: n => { feel = n; mark(); for (let i = 0; i < 60; i++) step(.02); }, scene, cam, orbit, play, meet, look, step, draw, size, gaze: n => { gaze = n; mark(); for (let i = 0; i < 30; i++) see(.02); }, set: (m, k) => { mouth = m; mark(); for (let i = 0; i < 40; i++) step(.02); }, at: (n, s) => { move = n; mixer.stopAllAction(); action = clips[MOVES[n]] && mixer.clipAction(clips[MOVES[n]]); if (action) { action.reset().play(); clip(0); action.time = s; clip(0); } }};
   if (!location.hash.includes('still')) requestAnimationFrame(loop);
 } catch (e) { failed(e); }
