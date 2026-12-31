@@ -391,7 +391,7 @@ model/figure/make_suit.sh human_base_meshes_bundle.blend ゾンビ.glb reference
 
 `model/figure/viewer/` にあります。`gzip -9 -c captain_web.glb > captain.bin` のように `captain.bin`、`pilot.bin`、`guide.bin`、`pianist.bin`、`zombie.bin` を同じ場所に置き、Webサーバー越しに開きます。人物は `viewer.js` の `CAST` で増やせます。「表示」の「アニメ調」で、描き方を切り替えられます（見え方は [`docs/toon_figure.jpg`](docs/toon_figure.jpg)、左がオフ、右がオン。`toon.js`。`editor/toon.js` と同じ中身なので、直すときは両方をそろえます）。素材の名前と描き方の対応は `viewer.js` の `KINDS`、影の色や線の強さは `toon.js` の `KIND` です。
 
-上着の人物は、腕を上げたときに袖の下側と胴の横が1本の曲線でつながるようにしています（`rig_suit.py` の `underarm`、`paint_suit.py` の `inner_sleeve`。`char.json` で値を変えられ、0で切れます）。上腕と前腕のひねりは、腕に沿った補助の骨（`upperarm_twist1`、`forearm_twist1`・`2`）へ分けるので、肘や肩の1か所に集まって布が絞られることはありません。肩先の段と二の腕の深いしわは `sleevehead` でならします（`char.json` の `folds` より浅いしわは残り、`sleevehead` を0にすると切れます）。組み立ての最後に `dents.py` が全部の動きで袖の凹みを測り、3mm（`dent`）より深いと `DENT` と知らせます。コート（`rig.py`）にも同じ直しが入っています。ドレスの人物では、肩ひもが折れないように、背中と胸の肌を上腕ではなく胴と肩に付いて動かします（`rig_gown.py`）。表情（笑顔、怒りなど）はまだ入りません。
+上着の人物は、腕を上げたときに袖の下側と胴の横が1本の曲線でつながるようにしています（`rig_suit.py` の `underarm`、`paint_suit.py` の `inner_sleeve`。`char.json` で値を変えられ、0で切れます）。上腕と前腕のひねりは、腕に沿った補助の骨（`upperarm_twist1`、`forearm_twist1`・`2`）へ分けるので、肘や肩の1か所に集まって布が絞られることはありません。肩先の段と二の腕の深いしわは `sleevehead` でならします（`char.json` の `folds` より浅いしわは残り、`sleevehead` を0にすると切れます）。組み立ての最後に `dents.py` が全部の動きで袖の凹みを測り、3mm（`dent`）より深いと `DENT` と知らせます。コート（`rig.py`）にも同じ直しが入っています。ドレスの人物では、肩ひもが折れないように、背中と胸の肌を上腕ではなく胴と肩に付いて動かします（`rig_gown.py`）。
 
 ## 増やす
 

@@ -36,6 +36,7 @@ const BODY = exposure => `if (toonOn > .5) { vec3 c = toonVivid(diffuseColor.rgb
   float m = min(o.r, min(o.g, o.b)); outgoingLight = (o + (m < .04 ? sqrt(max(0., m) / 6.25) - m : .04)) / ${exposure.toFixed(4)}; }
 `;
 // kinds of surface. shade, deep: what the colour is multiplied by in the first and second step of shade; round: how far the round head lights it; gleam, rim: strength of the highlight and of the bright edge; flat: how coarse a picture gets, in its own pixels; even: how far around a point (as a power of two) its colour is evened out, and which differences in brightness and in hue are left out
+const COLD = {shade: [.62, .64, .7], deep: [.44, .47, .55]};      // skin without red in it (the undead) gets no red shade, and its dark eyes and stains stay visible
 const KIND = {
   skin: {shade: [.84, .62, .58], deep: [.7, .47, .46], round: .62, gleam: 0, rim: .55, flat: 5, even: [7, .3, .3]},
   hair: {shade: [.6, .53, .62], deep: [.42, .36, .46], round: 0, gleam: .9, rim: .8, flat: 4, even: [5, .16, .3]},
@@ -59,7 +60,7 @@ export const cel = (m, kind, exposure = 1, features = '') => { const k = KIND[ki
 export const evenSkin = (m, image, uv) => { const n = 256, c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d', {willReadFrequently: true}); x.drawImage(image, 0, 0, n, n); const d = x.getImageData(0, 0, n, n).data, all = [];
   for (let i = 0; i < uv.length; i += 2) { const j = (Math.min(n - 1, Math.floor(uv[i + 1] * n)) * n + Math.min(n - 1, Math.floor(uv[i] * n))) * 4; all.push([d[j] * .2126 + d[j + 1] * .7152 + d[j + 2] * .0722, d[j], d[j + 1], d[j + 2]]); }
   all.sort((a, b) => a[0] - b[0]); const some = all.slice(Math.floor(all.length * .75), Math.ceil(all.length * .95)), o = [1, 2, 3].map(k => some.reduce((s, q) => s + q[k], 0) / some.length / 255), t = new THREE.Color().setRGB(...o, THREE.SRGBColorSpace);
-  done.get(m).toonMean.value.set(t.r, t.g, t.b, .92); };
+  const u = done.get(m), warm = Math.min(1, Math.max(0, (t.r / Math.max(t.g, .002) - 1.1) / .3)); u.toonMean.value.set(t.r, t.g, t.b, .92); u.toonEven.value.x = warm ? KIND.skin.even[0] : 0; u.toonTune.value.w = warm ? KIND.skin.flat : 9; for (const [k, v] of [['shade', u.toonShade], ['deep', u.toonDeep]]) v.value.fromArray(COLD[k]).lerp(new THREE.Vector3(...KIND.skin[k]), warm); };
 
 // a line around a mesh: the same mesh again, inside out, a little larger on the screen, in a dark tone of its own colour
 export const outline = (o, {px = 2.2, ink = .3, exposure = 1, back = 2} = {}) => { const s = o.material, m = new THREE.MeshLambertMaterial({side: THREE.BackSide, color: s.color, map: s.map, vertexColors: s.vertexColors, alphaTest: s.alphaTest ? .5 : 0}), w = {value: px};
