@@ -15,11 +15,11 @@ const cam = new THREE.PerspectiveCamera(24, 1, .05, 40), orbit = new OrbitContro
 
 const PLACES = (up, hand, boot, eye) => ({'全身': [0, .88 + up / 2, 26, 4.85 + up * 2], '横': [0, .88 + up / 2, 90, 4.85 + up * 2], '後ろ': [0, .88 + up / 2, 205, 4.85 + up * 2], '顔': [0, 1.59 + up, 24, .95], '目': [0, eye, 10, .42], '上半身': [0, 1.3 + up, 20, 2.2], '手': [...hand, 62, 1.1], '足もと': [0, .3, 38, boot]});
 const CAST = {
-  'ピアニスト': {file: 'pianist.bin', size: 15.7e6, about: '30歳のピアニスト。深緑のサテンのドレス。', moves: {'立つ': 'stand', '歩く': 'walk', '手を振る': 'wave', '作ったままの姿勢': ''}, views: PLACES(.02, [.28, .88], 1.8, 1.606)},
-  '船長': {file: 'captain.bin', size: 15.5e6, about: '58歳の船長。紺のコートに革のブーツ。', moves: {'立つ': 'stand', '歩く': 'walk', '敬礼': 'salute', '作ったままの姿勢': ''}, views: PLACES(0, [.27, .82], 1.9, 1.573)},
-  '飛行士': {file: 'pilot.bin', size: 15.5e6, about: '42歳の郵便飛行士。革のジャケットに羊毛の襟。', moves: {'立つ': 'stand', '歩く': 'walk', '手を振る': 'wave', '作ったままの姿勢': ''}, views: PLACES(.1, [.3, .87], 2.1, 1.692)},
-  '山岳ガイド': {file: 'guide.bin', size: 15.5e6, about: '28歳の山岳ガイド。青緑のジャケットに登山靴。', moves: {'立つ': 'stand', '歩く': 'walk', '手を振る': 'wave', '作ったままの姿勢': ''}, views: PLACES(-.02, [.27, .8], 1.8, 1.565)},
-  'ゾンビ': {file: 'zombie.bin', size: 15.9e6, about: '夜行列車の車掌だったゾンビ。破れた紺の制服に古い革靴。', moves: {'立つ': 'stand', '歩く': 'walk', '手を伸ばす': 'reach', '作ったままの姿勢': ''}, views: PLACES(.1, [.3, .87], 2.1, 1.691)},
+  'ピアニスト': {file: 'pianist.bin', size: 18.3e6, about: '30歳のピアニスト。深緑のサテンのドレス。', moves: {'立つ': 'stand', '歩く': 'walk', '手を振る': 'wave', '作ったままの姿勢': ''}, views: PLACES(.02, [.28, .88], 1.8, 1.606)},
+  '船長': {file: 'captain.bin', size: 19.5e6, about: '58歳の船長。紺のコートに革のブーツ。', moves: {'立つ': 'stand', '歩く': 'walk', '敬礼': 'salute', '作ったままの姿勢': ''}, views: PLACES(0, [.27, .82], 1.9, 1.573)},
+  '飛行士': {file: 'pilot.bin', size: 19.4e6, about: '42歳の郵便飛行士。革のジャケットに羊毛の襟。', moves: {'立つ': 'stand', '歩く': 'walk', '手を振る': 'wave', '作ったままの姿勢': ''}, views: PLACES(.1, [.3, .87], 2.1, 1.692)},
+  '山岳ガイド': {file: 'guide.bin', size: 19.4e6, about: '28歳の山岳ガイド。青緑のジャケットに登山靴。', moves: {'立つ': 'stand', '歩く': 'walk', '手を振る': 'wave', '作ったままの姿勢': ''}, views: PLACES(-.02, [.27, .8], 1.8, 1.565)},
+  'ゾンビ': {file: 'zombie.bin', size: 18.8e6, about: '夜行列車の車掌だったゾンビ。破れた紺の制服に古い革靴。', moves: {'立つ': 'stand', '歩く': 'walk', '手を伸ばす': 'reach', '作ったままの姿勢': ''}, views: PLACES(.1, [.3, .87], 2.1, 1.691)},
 };
 const MOUTHS = {'閉じる': '', 'あ': 'A', 'い': 'I', 'う': 'U', 'え': 'E', 'お': 'O', '話す': '*'};
 const FEELS = {'なし': '', '喜び': 'happy', '怒り': 'angry', '悲しみ': 'sad', '楽しみ': 'relaxed', '驚き': 'surprised'}; let feel = 'なし'; const felt = {};
